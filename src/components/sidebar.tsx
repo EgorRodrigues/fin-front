@@ -49,7 +49,8 @@ export function Sidebar() {
         <nav className="flex-1 space-y-2 p-4">
           {navItems.map(({ label, href, icon: Icon }) => {
             const isActive =
-              pathname === href || (href !== "/" && pathname.startsWith(href));
+              pathname === href ||
+              (href !== "/" && pathname.startsWith(`${href}/`));
 
             return (
               <Link
