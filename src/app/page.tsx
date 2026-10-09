@@ -287,9 +287,47 @@ export default function HomePage() {
 
           <section id="transactions" className="mt-5 overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0ee] px-5 py-4 sm:px-6">
-              <div><h2 className="text-[15px] font-semibold text-[#26342e]">Transações recentes</h2><p className="mt-1 text-xs text-[#89938d]">Últimas movimentações da sua conta</p></div>
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#26342e]">Transações recentes</h2>
+                <p className="mt-1 text-xs text-[#89938d]">Últimas movimentações da sua conta</p>
+              </div>
               <div className="flex items-center gap-2">
-                <label className="flex h-8 items-center gap-2 rounded-md border border-[#e7ebe8] px-2.5 text-[#8c9690] sm:hidden"><Search size={14} /><input aria-label="Buscar transações" placeholder="Buscar" className="w-24 bg-transparent text-xs outline-none placeholder:text-[#a2aaa6]" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+                <label className="flex h-8 items-center gap-2 rounded-md border border-[#e7ebe8] px-2.5 text-[#8c9690] sm:hidden">
+                  <Search size={14} />
+                  <input
+                    aria-label="Buscar transações"
+                    placeholder="Buscar"
+                    className="w-24 bg-transparent text-xs outline-none placeholder:text-[#a2aaa6]"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
+                <div className="hidden items-center gap-1 sm:flex">
+                  <a
+                    href="/contas-a-pagar"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
+                  >
+                    A Pagar
+                  </a>
+                  <a
+                    href="/contas-pagas"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
+                  >
+                    Pago
+                  </a>
+                  <a
+                    href="/contas-a-receber"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
+                  >
+                    A Receber
+                  </a>
+                  <a
+                    href="/contas-recebidas"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
+                  >
+                    Recebido
+                  </a>
+                </div>
                 {matchingTransactions.length > 6 && <button onClick={() => setShowAllTransactions(!showAllTransactions)} className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]">{showAllTransactions ? 'Ver menos' : 'Ver todas'}<ChevronDown size={13} className={showAllTransactions ? 'rotate-180' : ''} /></button>}
               </div>
             </div>
