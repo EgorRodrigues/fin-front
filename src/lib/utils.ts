@@ -13,9 +13,10 @@ export function formatCurrency(amount: number, currency: string = 'BRL'): string
 }
 
 export function formatDate(dateString: string): string {
+  const date = new Date(`${dateString.slice(0, 10)}T00:00:00`);
   return new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(new Date(dateString));
+  }).format(date);
 }
