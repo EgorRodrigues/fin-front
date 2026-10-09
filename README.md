@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gestão Financeira - Frontend
 
-## Getting Started
+Sistema de gestão financeira construído com Next.js 16, TypeScript e Tailwind CSS 4, conectado ao backend em `http://localhost:8000/api`.
 
-First, run the development server:
+## Stack Tecnológica
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Next.js 16.3.5** - Framework React com App Router
+- **TypeScript** - Tipagem estática
+- **Tailwind CSS 4.3.3** - Estilização
+- **React Query (@tanstack/react-query)** - Gerenciamento de estado e cache
+- **Lucide React** - Ícones
+- **Recharts** - Gráficos
+- **Class Variance Authority** - Variants de componentes UI
+
+## Estrutura do Projeto
+
+```
+src/
+├── app/                    # App Router do Next.js
+│   ├── layout.tsx         # Layout raiz com QueryProvider
+│   ├── page.tsx           # Página inicial com dashboard
+│   └── globals.css        # Estilos globais
+├── components/
+│   ├── ui/                # Componentes UI reutilizáveis
+│   │   └── button.tsx     # Botão com variants
+│   └── providers/         # Providers do React
+│       └── query-provider.tsx # React Query Provider
+├── lib/
+│   ├── api.ts             # Cliente API para backend
+│   └── utils.ts           # Utilitários (formatCurrency, formatDate)
+└── types/
+    ├── transaction.ts     # Tipos de transação
+    ├── shared.ts          # Tipos compartilhados
+    └── index.ts           # Re-exportações
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuração
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Backend
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+O backend está configurado para rodar em `http://localhost:8000/api`.
 
-## Learn More
+### Dependências
 
-To learn more about Next.js, take a look at the following resources:
+Todas as dependências estão instaladas no `package.json`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts Disponíveis
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `npm run dev` - Inicia o servidor de desenvolvimento (http://localhost:3000)
+- `npm run build` - Cria uma build de produção
+- `npm run start` - Inicia o servidor de produção
+- `npm run lint` - Executa o ESLint
 
-## Deploy on Vercel
+## Funcionalidades Atuais
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Dashboard Financeiro
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Resumo das transações**: Saldo atual, receitas totais e despesas totais
+- **Tabela de transações**: Lista com descrição, categoria, data, valor e status
+- **Status visuais**: Ícones coloridos para status (pago, pendente, atrasado)
+- **Indicadores de tipo**: Receitas em verde, despesas em vermelho
+
+### Recursos Técnicos
+
+- **React Query**: Cache automático e atualização automática
+- **Tipagem TypeScript**: Tipagem completa de todas as entidades
+- **Responsividade**: Design adaptável a diferentes tamanhos de tela
+- **Loading states**: Indicadores de carregamento
+- **Error handling**: Tratamento de erros de API
+
+## Configuração do Tailwind
+
+O projeto usa Tailwind CSS 4 com as configurações padrão. Os estilos globais estão em `src/app/globals.css`.
+
+## Próximos Passos
+
+- Adicionar filtros e busca de transações
+- Criar página de detalhes de transação
+- Implementar CRUD de transações (Create, Read, Update, Delete)
+- Adicionar gráficos de evolução financeira
+- Implementar paginação no backend
+- Adicionar autenticação e autorização
+- Melhorar UX com modais e formulários
+
+## Documentação da API
+
+A documentação da API está disponível em `docs/backend-api.md`.
+
+## Notas Importantes
+
+- O frontend é uma Single Page Application (SPA) que se comunica com o backend via REST API
+- Os tipos TypeScript são compartilhados entre frontend e backend
+- O cache do React Query é configurado com `staleTime: 5 minutos`
+- O backend deve estar rodando em `http://localhost:8000` para o frontend funcionar corretamente
