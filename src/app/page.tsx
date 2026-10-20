@@ -2,25 +2,21 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { fetchTransactions } from '@/lib/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { getTransactionsForView, transactionViews } from '@/lib/transaction-views';
 import {
-  Activity,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
-  LayoutDashboard,
-  Menu,
-  Plus,
   Search,
   TrendingUp,
   Wallet,
-  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -43,12 +39,6 @@ const transactionStatus = {
   refunded: { label: 'Estornado', className: 'bg-[#edf1f7] text-[#5779a5]' },
   failed: { label: 'Falhou', className: 'bg-[#fbefed] text-[#b45f50]' },
 } as const;
-
-const navItems = [
-  { label: 'Visão geral', href: '#overview', icon: LayoutDashboard },
-  { label: 'Transações', href: '#transactions', icon: ArrowLeftRight },
-  { label: 'Relatórios', href: '#reports', icon: Activity },
-];
 
 function StatCard({
   label,
@@ -87,7 +77,6 @@ function StatCard({
 }
 
 export default function HomePage() {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
   const { data, isLoading, error, refetch } = useQuery({
@@ -102,9 +91,6 @@ export default function HomePage() {
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const balance = totalIncome - totalExpenses;
   const savingsRate = totalIncome > 0 ? Math.max(0, (balance / totalIncome) * 100) : 0;
-  const openTransactions = transactions.filter((transaction) => transaction.status === 'pending' || transaction.status === 'overdue');
-  const openAmount = openTransactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-
   const monthlyData = useMemo(() => {
     const now = new Date();
     return Array.from({ length: 6 }, (_, index) => {
@@ -135,87 +121,28 @@ export default function HomePage() {
   }, [transactions]);
 
   const matchingTransactions = [...transactions]
-    .sort((first, second) => new Date(second.date).getTime() - new Date(first.date).getTime())
-    .filter((transaction) => `${transaction.description} ${transaction.category}`.toLowerCase().includes(search.toLowerCase()));
+    .sort((first, second) => second.date.localeCompare(first.date))
+    .filter((transaction) => `${transaction.description} ${transaction.category}`.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
   const recentTransactions = showAllTransactions ? matchingTransactions : matchingTransactions.slice(0, 6);
 
-  const nav = (
-    <>
-      <div className="flex items-center gap-3 px-6 py-6">
-        <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#287c68] text-white">
-          <Wallet size={19} strokeWidth={2} />
-        </span>
-        <span className="text-[18px] font-semibold tracking-[-0.02em] text-[#1b2722]">financy<span className="text-[#287c68]">.</span></span>
-        <button className="ml-auto grid h-8 w-8 place-items-center rounded-md text-[#87918c] hover:bg-[#f1f4f2] lg:hidden" onClick={() => setMobileNavOpen(false)} aria-label="Fechar menu">
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="px-4 pt-4">
-        <p className="px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#a2aaa6]">Menu principal</p>
-        <nav className="space-y-1" aria-label="Navegação principal">
-          {navItems.map(({ label, href, icon: Icon }, index) => (
-            <a
-              key={label}
-              href={href}
-              onClick={() => setMobileNavOpen(false)}
-              className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium transition-colors ${index === 0 ? 'bg-[#eaf3ef] text-[#287c68]' : 'text-[#77817d] hover:bg-[#f4f6f5] hover:text-[#26342e]'}`}
-            >
-              <Icon size={18} strokeWidth={1.8} />
-              {label}
-              {index === 1 && <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] text-[#79847e]">{data?.total ?? 0}</span>}
-            </a>
-          ))}
-        </nav>
-      </div>
-
-      <div className="mx-5 mt-auto mb-5 rounded-lg border border-[#e8ece9] bg-[#fafbfa] p-4">
-        <div className="mb-3 flex items-center gap-2 text-[#718078]"><BriefcaseBusiness size={15} /><p className="text-[11px] font-medium">Lançamentos em aberto</p></div>
-        <p className="text-lg font-semibold text-[#29362f]">{isLoading ? '--' : openTransactions.length}</p>
-        <p className="mt-1 text-[11px] text-[#818b85]">{isLoading ? 'Carregando...' : `${formatCurrency(openAmount)} pendentes`}</p>
-      </div>
-    </>
-  );
-
   return (
-    <div className="min-h-screen bg-[#f7f8f7] text-[#1b2722]">
-      {mobileNavOpen && <button className="fixed inset-0 z-40 bg-[#14201a]/35 lg:hidden" aria-label="Fechar menu" onClick={() => setMobileNavOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[250px] flex-col border-r border-[#e8ebe9] bg-white transition-transform duration-200 lg:translate-x-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        {nav}
-      </aside>
-
-      <div className="lg:pl-[250px]">
-        <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-[#e8ebe9] bg-white/95 px-4 backdrop-blur-sm sm:px-7">
-          <div className="flex items-center gap-3">
-            <button className="grid h-9 w-9 place-items-center rounded-md text-[#64716a] hover:bg-[#f2f5f3] lg:hidden" onClick={() => setMobileNavOpen(true)} aria-label="Abrir menu">
-              <Menu size={20} />
-            </button>
-            <div className="hidden h-9 w-[290px] items-center gap-2 rounded-md border border-[#e7ebe8] px-3 text-[#99a29d] sm:flex">
-              <Search size={16} />
-              <input aria-label="Buscar" placeholder="Buscar transações..." className="w-full bg-transparent text-xs text-[#34423a] outline-none placeholder:text-[#a2aaa6]" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </div>
-            <span className="text-sm font-semibold sm:hidden">Visão geral</span>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <span className="hidden h-7 w-px bg-[#e8ebe9] sm:block" />
-            <div className="flex items-center gap-2 rounded-md p-1">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#e9ede9] text-xs font-semibold text-[#45564c]">EG</span>
-              <span className="hidden text-left sm:block"><span className="block text-xs font-semibold text-[#34423a]">Minha conta</span><span className="block text-[10px] text-[#8c9690]">Pessoal</span></span>
-            </div>
-          </div>
-        </header>
-
-        <main id="overview" className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-8">
+    <main id="overview" className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-8">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="mb-2 flex items-center gap-2 text-[11px] font-medium text-[#87918c]"><span>Início</span><span>/</span><span className="text-[#287c68]">Visão geral</span></div>
               <h1 className="text-[25px] font-semibold leading-tight tracking-[-0.025em] text-[#1b2722]">Visão geral</h1>
               <p className="mt-1.5 text-[13px] text-[#7c8781]">Acompanhe o panorama das suas finanças.</p>
             </div>
-            <div className="flex h-9 items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 text-xs font-medium text-[#606d65]">
-              <CalendarDays size={15} className="text-[#87918c]" />
-              Últimos 6 meses
-              <ChevronDown size={13} className="ml-1 text-[#a0a8a3]" />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex h-9 items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 text-[#87918c]">
+                <Search size={15} />
+                <input aria-label="Buscar transações" placeholder="Buscar transações..." className="w-36 bg-transparent text-xs text-[#34423a] outline-none placeholder:text-[#a2aaa6]" value={search} onChange={(event) => setSearch(event.target.value)} />
+              </label>
+              <div className="flex h-9 items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 text-xs font-medium text-[#606d65]">
+                <CalendarDays size={15} className="text-[#87918c]" />
+                Últimos 6 meses
+                <ChevronDown size={13} className="ml-1 text-[#a0a8a3]" />
+              </div>
             </div>
           </div>
 
@@ -231,6 +158,22 @@ export default function HomePage() {
             <StatCard label="Receitas" value={formatCurrency(totalIncome)} detail={`${transactions.filter((transaction) => transaction.type === 'income').length} entradas registradas`} icon={ArrowDownLeft} tone="bg-[#edf4ef] text-[#478363]" loading={isLoading} />
             <StatCard label="Despesas" value={formatCurrency(totalExpenses)} detail={`${transactions.filter((transaction) => transaction.type === 'expense').length} saídas registradas`} icon={ArrowUpRight} tone="bg-[#fbf1e6] text-[#c28536]" loading={isLoading} />
             <StatCard label="Taxa de economia" value={`${savingsRate.toFixed(1)}%`} detail="do total de receitas" icon={TrendingUp} tone="bg-[#edf1f7] text-[#5779a5]" loading={isLoading} />
+          </section>
+
+          <section aria-label="Atalhos de contas" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {(Object.entries(transactionViews) as [keyof typeof transactionViews, (typeof transactionViews)[keyof typeof transactionViews]][]).map(([key, view]) => {
+              const viewTransactions = getTransactionsForView(transactions, view);
+              const ViewIcon = view.icon;
+              return (
+                <Link key={key} href={view.href} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-[#e6e9e7] bg-white px-4 py-3.5 transition-colors hover:border-[#cad9d0] hover:bg-[#fcfdfc]">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}><ViewIcon size={17} /></span>
+                    <span className="min-w-0"><span className="block truncate text-xs font-semibold text-[#34423a]">{view.title}</span><span className="mt-1 block text-[10px] text-[#89938d]">{isLoading ? 'Carregando...' : `${viewTransactions.length} registros`}</span></span>
+                  </span>
+                  <span className={`shrink-0 text-xs font-semibold ${view.amountTone}`}>{isLoading ? '--' : formatCurrency(viewTransactions.reduce((sum, transaction) => sum + transaction.amount, 0))}</span>
+                </Link>
+              );
+            })}
           </section>
 
           <section id="reports" className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
@@ -292,42 +235,6 @@ export default function HomePage() {
                 <p className="mt-1 text-xs text-[#89938d]">Últimas movimentações da sua conta</p>
               </div>
               <div className="flex items-center gap-2">
-                <label className="flex h-8 items-center gap-2 rounded-md border border-[#e7ebe8] px-2.5 text-[#8c9690] sm:hidden">
-                  <Search size={14} />
-                  <input
-                    aria-label="Buscar transações"
-                    placeholder="Buscar"
-                    className="w-24 bg-transparent text-xs outline-none placeholder:text-[#a2aaa6]"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </label>
-                <div className="hidden items-center gap-1 sm:flex">
-                  <a
-                    href="/contas-a-pagar"
-                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
-                  >
-                    A Pagar
-                  </a>
-                  <a
-                    href="/contas-pagas"
-                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
-                  >
-                    Pago
-                  </a>
-                  <a
-                    href="/contas-a-receber"
-                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
-                  >
-                    A Receber
-                  </a>
-                  <a
-                    href="/contas-recebidas"
-                    className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]"
-                  >
-                    Recebido
-                  </a>
-                </div>
                 {matchingTransactions.length > 6 && <button onClick={() => setShowAllTransactions(!showAllTransactions)} className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]">{showAllTransactions ? 'Ver menos' : 'Ver todas'}<ChevronDown size={13} className={showAllTransactions ? 'rotate-180' : ''} /></button>}
               </div>
             </div>
@@ -360,8 +267,6 @@ export default function HomePage() {
           </section>
 
           <footer className="flex flex-wrap items-center justify-between gap-2 py-6 text-[10px] text-[#9aa39e]"><span>Financy · Gestão financeira pessoal</span><span>Seus dados, em perspectiva.</span></footer>
-        </main>
-      </div>
-    </div>
+    </main>
   );
 }
