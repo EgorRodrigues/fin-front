@@ -50,3 +50,37 @@ export interface ApiCategory {
   createdAt: string;
   categoryData: ApiCategoryData;
 }
+
+export interface ApiAccountData {
+  name: string;
+  accountType: 'BANK_ACCOUNT' | 'WALLET' | 'CREDIT_CARD';
+}
+
+export interface ApiAccount {
+  id: string;
+  isActive: boolean;
+  createdAt: string;
+  accountData: ApiAccountData;
+}
+
+export interface TransactionRequest {
+  transactionDate: string;
+  nature: ApiTransactionNature;
+  transactionType: ApiTransactionType;
+  accountId: string;
+  merchantOrSource: string | null;
+  description: string;
+  dueDate: string | null;
+  clearingDate: string | null;
+  amount: string;
+  interest: string;
+  fine: string;
+  discount: string;
+  totalAmount: string;
+  categoryId: string | null;
+  isInstallment: boolean;
+  installmentId: string | null;
+  isRefund: boolean;
+  originalTransactionId: string | null;
+  status?: ApiTransactionStatus;
+}

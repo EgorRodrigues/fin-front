@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Check, Search } from 'lucide-react';
-import { fetchTransactions } from '@/lib/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, Search } from 'lucide-react';
+import { createTransaction, fetchTransactionOptions, fetchTransactions, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
+import type { TransactionRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
+import { TransactionModal } from './transaction-modal';
 
 const statusPresentation = {
   paid: { label: 'Concluído', className: 'bg-[#eaf3ef] text-[#287c68]' },
@@ -16,12 +18,27 @@ const statusPresentation = {
   failed: { label: 'Falhou', className: 'bg-[#fbefed] text-[#b45f50]' },
 } as const;
 
+type ModalState =
+  | { mode: 'create' }
+  | { mode: 'edit' | 'pay'; transaction: Transaction };
+
 export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey }) {
   const view = transactionViews[viewKey];
   const [search, setSearch] = useState('');
+  const [modal, setModal] = useState<ModalState | null>(null);
+  const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['transactions'],
     queryFn: fetchTransactions,
+  });
+  const {
+    data: options,
+    isLoading: isOptionsLoading,
+    error: optionsError,
+    refetch: refetchOptions,
+  } = useQuery({
+    queryKey: ['transaction-options'],
+    queryFn: fetchTransactionOptions,
   });
 
   const transactions = getTransactionsForView(data?.transactions ?? [], view);
@@ -31,6 +48,16 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     `${transaction.description} ${transaction.category}`.toLocaleLowerCase('pt-BR').includes(searchValue),
   );
   const ViewIcon = view.icon;
+
+  async function saveTransaction(payload: TransactionRequest) {
+    if (modal?.mode === 'create') {
+      await createTransaction(payload);
+    } else if (modal) {
+      await replaceTransaction(modal.transaction.id, payload);
+    }
+    await queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    setModal(null);
+  }
 
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-8">
@@ -42,10 +69,22 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">{view.title}</h1>
           <p className="mt-1.5 text-[13px] text-[#7c8781]">{view.description}</p>
         </div>
-        <div className="flex items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 py-2.5 text-xs font-medium text-[#606d65]">
-          <ViewIcon size={15} className={view.iconTone} />
-          {view.amountLabel}
-          <span className={`font-semibold ${view.amountTone}`}>{isLoading ? '...' : formatCurrency(totalAmount)}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 py-2.5 text-xs font-medium text-[#606d65]">
+            <ViewIcon size={15} className={view.iconTone} />
+            {view.amountLabel}
+            <span className={`font-semibold ${view.amountTone}`}>{isLoading ? '...' : formatCurrency(totalAmount)}</span>
+          </div>
+          {view.status === 'pending' && (
+            <button
+              type="button"
+              onClick={() => setModal({ mode: 'create' })}
+              disabled={isOptionsLoading || Boolean(optionsError)}
+              className="h-10 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Nova transação
+            </button>
+          )}
         </div>
       </div>
 
@@ -60,10 +99,15 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         />
       </div>
 
-      {error && (
+      {(error || optionsError) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-sm text-[#9d5143]">
-          <span>Não foi possível atualizar os dados. Verifique a conexão com o servidor.</span>
-          <button className="font-semibold underline underline-offset-2" onClick={() => refetch()}>Tentar novamente</button>
+          <span>Não foi possível carregar os dados necessários. Verifique a conexão com o servidor.</span>
+          <button
+            className="font-semibold underline underline-offset-2"
+            onClick={() => void Promise.all([refetch(), refetchOptions()])}
+          >
+            Tentar novamente
+          </button>
         </div>
       )}
 
@@ -80,8 +124,8 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
       ) : (
         <div className="overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left">
-              <thead><tr className="bg-[#fafbfa] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#929b96]"><th className="px-6 py-3">Descrição</th><th className="px-4 py-3">Categoria</th><th className="px-4 py-3">Data</th><th className="px-4 py-3 text-right">Valor</th><th className="px-6 py-3 text-right">Status</th></tr></thead>
+            <table className="w-full min-w-[790px] text-left">
+              <thead><tr className="bg-[#fafbfa] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#929b96]"><th className="px-6 py-3">Descrição</th><th className="px-4 py-3">Categoria</th><th className="px-4 py-3">Data</th><th className="px-4 py-3 text-right">Valor</th><th className="px-4 py-3 text-right">Status</th><th className="px-6 py-3 text-right">Ações</th></tr></thead>
               <tbody>
                 {matchingTransactions.map((transaction: Transaction) => {
                   const status = statusPresentation[transaction.status];
@@ -92,7 +136,28 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                       <td className="px-4 py-3.5 text-[#77817b]">{transaction.category}</td>
                       <td className="px-4 py-3.5 text-[#77817b]">{formatDate(transaction.date)}</td>
                       <td className={`px-4 py-3.5 text-right font-semibold ${isIncome ? 'text-[#287c68]' : 'text-[#4b554f]'}`}>{isIncome ? '+' : '-'}{formatCurrency(transaction.amount)}</td>
-                      <td className="px-6 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
+                      <td className="px-4 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
+                      <td className="px-6 py-3.5">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setModal({ mode: 'edit', transaction })}
+                            aria-label={`Editar ${transaction.description}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#dfe5e1] px-2.5 text-[11px] font-medium text-[#56635b] hover:bg-[#f5f7f6]"
+                          >
+                            <Pencil size={13} /> Editar
+                          </button>
+                          {transaction.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => setModal({ mode: 'pay', transaction })}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#eaf3ef] px-2.5 text-[11px] font-semibold text-[#287c68] hover:bg-[#deede6]"
+                            >
+                              <CircleDollarSign size={14} /> {isIncome ? 'Receber' : 'Pagar'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -104,6 +169,18 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             <span className="hidden items-center gap-1.5 sm:flex"><span className={`h-1.5 w-1.5 rounded-full ${view.iconTone.replace('text-', 'bg-')}`} />Dados sincronizados</span>
           </div>
         </div>
+      )}
+
+      {modal && options && (
+        <TransactionModal
+          mode={modal.mode}
+          transaction={modal.mode === 'create' ? undefined : modal.transaction}
+          type={view.type}
+          accounts={options.accounts}
+          categories={options.categories}
+          onClose={() => setModal(null)}
+          onSubmit={saveTransaction}
+        />
       )}
     </main>
   );

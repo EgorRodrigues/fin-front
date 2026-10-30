@@ -1,4 +1,4 @@
-import type { ApiCategory, ApiTransaction, ApiTransactionPage } from '@/types/api';
+import type { ApiAccount, ApiCategory, ApiTransaction, ApiTransactionPage, TransactionRequest } from '@/types/api';
 import type { Transaction, TransactionListResponse } from '@/types/transaction';
 
 const API_BASE_URL = 'http://localhost:8000/api';
@@ -13,7 +13,21 @@ export async function fetchAPI<T>(endpoint: string, options?: RequestInit): Prom
   });
 
   if (!response.ok) {
-    throw new Error(`API error: ${response.statusText}`);
+    const responseText = await response.text();
+    let message = response.statusText;
+    if (responseText) {
+      try {
+        const body: unknown = JSON.parse(responseText);
+        if (typeof body === 'object' && body !== null && 'detail' in body && typeof body.detail === 'string') {
+          message = body.detail;
+        } else {
+          message = responseText;
+        }
+      } catch {
+        message = responseText;
+      }
+    }
+    throw new Error(`API error: ${message}`);
   }
 
   return response.json();
@@ -45,12 +59,34 @@ function normalizeTransaction(
     type: data.nature === 'INFLOW' ? 'income' : 'expense',
     category: (data.categoryId && categories.get(data.categoryId)) || paymentTypeLabels[data.transactionType],
     amount: Number(data.totalAmount ?? data.amount),
+    baseAmount: Number(data.amount),
     currency: 'BRL',
     description: data.description || data.merchantOrSource || paymentTypeLabels[data.transactionType],
     date: data.transactionDate,
     status: statuses[transaction.status],
+    accountId: data.accountId,
+    categoryId: data.categoryId ?? null,
+    transactionType: data.transactionType,
+    merchantOrSource: data.merchantOrSource ?? null,
+    interest: Number(data.interest ?? 0),
+    fine: Number(data.fine ?? 0),
+    discount: Number(data.discount ?? 0),
+    totalAmount: Number(data.totalAmount ?? data.amount),
+    clearingDate: data.clearingDate ?? null,
+    isInstallment: data.isInstallment ?? false,
+    installmentId: data.installmentId ?? null,
+    isRefund: data.isRefund ?? false,
+    originalTransactionId: data.originalTransactionId ?? null,
     ...(data.dueDate ? { dueDate: data.dueDate } : {}),
   };
+}
+
+export async function fetchTransactionOptions(): Promise<{ accounts: ApiAccount[]; categories: ApiCategory[] }> {
+  const [accounts, categories] = await Promise.all([
+    fetchAPI<ApiAccount[]>('/accounts'),
+    fetchAPI<ApiCategory[]>('/categories'),
+  ]);
+  return { accounts: accounts.filter((account) => account.isActive), categories };
 }
 
 export async function fetchTransactions(): Promise<TransactionListResponse> {
@@ -74,6 +110,20 @@ export async function fetchTransactions(): Promise<TransactionListResponse> {
     limit: pageSize,
     totalPages: firstPage.totalPages,
   };
+}
+
+export function createTransaction(payload: TransactionRequest): Promise<ApiTransaction> {
+  return fetchAPI<ApiTransaction>('/transactions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceTransaction(id: string, payload: TransactionRequest): Promise<ApiTransaction> {
+  return fetchAPI<ApiTransaction>(`/transactions/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
 }
 
 export { Transaction, TransactionListResponse };
