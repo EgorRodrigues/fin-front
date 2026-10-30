@@ -1,0 +1,52 @@
+export type ApiTransactionNature = 'INFLOW' | 'OUTFLOW';
+export type ApiTransactionType = 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'BOLETO' | 'CASH' | 'TRANSFER';
+export type ApiTransactionStatus = 'PENDING' | 'COMPLETED' | 'REFUNDED' | 'FAILED';
+export type ApiCategoryNature = 'INFLOW' | 'OUTFLOW' | 'BOTH';
+
+export interface ApiTransactionData {
+  transactionDate: string;
+  nature: ApiTransactionNature;
+  transactionType: ApiTransactionType;
+  accountId: string;
+  merchantOrSource?: string | null;
+  description?: string | null;
+  dueDate?: string | null;
+  clearingDate?: string | null;
+  amount: string;
+  interest?: string;
+  fine?: string;
+  discount?: string;
+  totalAmount?: string | null;
+  categoryId?: string | null;
+  isInstallment?: boolean;
+  installmentId?: string | null;
+  isRefund?: boolean;
+  originalTransactionId?: string | null;
+}
+
+export interface ApiTransaction {
+  id: string;
+  status: ApiTransactionStatus;
+  createdAt: string;
+  transactionData: ApiTransactionData;
+}
+
+export interface ApiTransactionPage {
+  content: ApiTransaction[];
+  totalPages: number;
+  totalElements: number;
+}
+
+export interface ApiCategoryData {
+  name: string;
+  nature: ApiCategoryNature;
+  colorHex?: string | null;
+  iconKey?: string | null;
+}
+
+export interface ApiCategory {
+  id: string;
+  isDefault: boolean;
+  createdAt: string;
+  categoryData: ApiCategoryData;
+}

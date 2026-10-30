@@ -1,10 +1,5 @@
-import type {
-  ApiCategory,
-  ApiTransaction,
-  ApiTransactionPage,
-  Transaction,
-  TransactionListResponse,
-} from '@/types/transaction';
+import type { ApiCategory, ApiTransaction, ApiTransactionPage } from '@/types/api';
+import type { Transaction, TransactionListResponse } from '@/types/transaction';
 
 const API_BASE_URL = 'http://localhost:8000/api';
 
@@ -62,7 +57,7 @@ export async function fetchTransactions(): Promise<TransactionListResponse> {
   const pageSize = 100;
   const [firstPage, categoryRecords] = await Promise.all([
     fetchAPI<ApiTransactionPage>(`/transactions?page=1&size=${pageSize}`),
-    fetchAPI<ApiCategory[]>('/categories').catch(() => []),
+    fetchAPI<ApiCategory[]>('/categories'),
   ]);
   const remainingPages = await Promise.all(
     Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>

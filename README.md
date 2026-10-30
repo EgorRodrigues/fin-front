@@ -84,7 +84,7 @@ O projeto usa Tailwind CSS 4 com as configurações padrão. Os estilos globais 
 
 ## Documentação da API
 
-A documentação da API está disponível em `docs/backend-api.md`.
+A documentação da API está disponível em [docs/openapi.json](docs/openapi.json), gerado pelo FastAPI.
 
 ## Notas Importantes
 
