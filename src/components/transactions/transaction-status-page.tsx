@@ -6,7 +6,7 @@ import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, RotateCcw
 import { createTransaction, deleteTransaction, fetchTransactionOptions, fetchTransactions, patchTransaction, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
-import type { TransactionRequest } from '@/types/api';
+import type { TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { TransactionModal } from './transaction-modal';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
@@ -57,7 +57,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   );
   const ViewIcon = view.icon;
 
-  async function saveTransaction(payload: TransactionRequest) {
+  async function saveTransaction(payload: TransactionCreateRequest) {
     if (modal?.mode === 'create') {
       await createTransaction(payload);
     } else if (modal) {

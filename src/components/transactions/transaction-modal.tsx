@@ -3,7 +3,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import type { ApiAccount, ApiBusinessPartner, ApiCategory, TransactionRequest } from '@/types/api';
+import type {
+  ApiAccount,
+  ApiBusinessPartner,
+  ApiCategory,
+  TransactionCreateRequest,
+  TransactionRequest,
+} from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency } from '@/lib/utils';
 
@@ -17,7 +23,7 @@ interface TransactionModalProps {
   businessPartners: ApiBusinessPartner[];
   transaction?: Transaction;
   onClose: () => void;
-  onSubmit: (payload: TransactionRequest) => Promise<void>;
+  onSubmit: (payload: TransactionCreateRequest) => Promise<void>;
 }
 
 function localDateValue() {
@@ -61,6 +67,7 @@ export function TransactionModal({
   const [dueDate, setDueDate] = useState(transaction?.dueDate?.slice(0, 10) ?? '');
   const [clearingDate, setClearingDate] = useState(transaction?.clearingDate?.slice(0, 10) ?? localDateValue());
   const [amount, setAmount] = useState(amountValue(transaction?.baseAmount ?? 0));
+  const [installmentCount, setInstallmentCount] = useState('1');
   const [interest, setInterest] = useState(amountValue(transaction?.interest ?? 0));
   const [fine, setFine] = useState(amountValue(transaction?.fine ?? 0));
   const [discount, setDiscount] = useState(amountValue(transaction?.discount ?? 0));
@@ -132,6 +139,17 @@ export function TransactionModal({
       setErrorMessage('O valor da transação deve ser maior que zero.');
       return;
     }
+    const parsedInstallmentCount = Number(installmentCount);
+    if (mode === 'create' &&
+      (!Number.isInteger(parsedInstallmentCount) || parsedInstallmentCount < 1 || parsedInstallmentCount > 120)) {
+      setErrorMessage('A quantidade de parcelas deve ser um número inteiro entre 1 e 120.');
+      return;
+    }
+    if (mode === 'create' && parsedInstallmentCount > 1 &&
+      Math.round(Number(amount) * 100) < parsedInstallmentCount) {
+      setErrorMessage('O valor deve ser maior que a quantidade de parcelas em centavos.');
+      return;
+    }
     if (Number(totalAmount) < 0) {
       setErrorMessage('O total não pode ser negativo.');
       return;
@@ -141,7 +159,7 @@ export function TransactionModal({
       return;
     }
 
-    const payload: TransactionRequest = {
+    const payload: TransactionCreateRequest = {
       transactionDate: date,
       nature,
       transactionType,
@@ -160,6 +178,7 @@ export function TransactionModal({
       installmentId: transaction?.installmentId ?? null,
       isRefund: transaction?.isRefund ?? false,
       originalTransactionId: transaction?.originalTransactionId ?? null,
+      ...(mode === 'create' ? { installmentCount: parsedInstallmentCount } : {}),
       ...(isPayment ? { status: 'COMPLETED' as const } : {}),
     };
 
@@ -284,6 +303,24 @@ export function TransactionModal({
                   Valor original
                   <input className={fieldClassName} type="number" min="0.01" step="0.01" value={amount} onChange={(event) => updateAmounts({ amount: event.target.value })} required />
                 </label>
+                {mode === 'create' && (
+                  <label className={labelClassName}>
+                    Quantidade de parcelas
+                    <input
+                      className={fieldClassName}
+                      type="number"
+                      min="1"
+                      max="120"
+                      step="1"
+                      value={installmentCount}
+                      onChange={(event) => setInstallmentCount(event.target.value)}
+                      required
+                    />
+                    <span className="mt-1 block text-[10px] font-normal text-[#929b96]">
+                      O valor total será dividido entre as parcelas.
+                    </span>
+                  </label>
+                )}
               </div>
             </>
           )}

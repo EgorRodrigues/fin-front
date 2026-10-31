@@ -104,6 +104,10 @@ export interface TransactionRequest {
   status?: ApiTransactionStatus;
 }
 
+export interface TransactionCreateRequest extends TransactionRequest {
+  installmentCount?: number;
+}
+
 export interface TransactionPatchRequest {
   status?: ApiTransactionStatus | null;
   clearingDate?: string | null;

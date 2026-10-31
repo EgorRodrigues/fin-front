@@ -7,6 +7,7 @@ import type {
   AccountRequest,
   BusinessPartnerRequest,
   CategoryRequest,
+  TransactionCreateRequest,
   TransactionPatchRequest,
   TransactionRequest,
 } from '@/types/api';
@@ -193,7 +194,7 @@ export async function fetchTransactions(): Promise<TransactionListResponse> {
   };
 }
 
-export function createTransaction(payload: TransactionRequest): Promise<ApiTransaction> {
+export function createTransaction(payload: TransactionCreateRequest): Promise<ApiTransaction> {
   return fetchAPI<ApiTransaction>('/transactions', {
     method: 'POST',
     body: JSON.stringify(payload),
