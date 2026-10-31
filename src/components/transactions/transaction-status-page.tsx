@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, RotateCcw, Search } from 'lucide-react';
-import { createTransaction, fetchTransactionOptions, fetchTransactions, patchTransaction, replaceTransaction } from '@/lib/api';
+import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { createTransaction, deleteTransaction, fetchTransactionOptions, fetchTransactions, patchTransaction, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
 import type { TransactionRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { TransactionModal } from './transaction-modal';
+import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { UndoTransactionDialog } from './undo-transaction-dialog';
 
 const statusPresentation = {
@@ -30,6 +31,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const [undoingTransaction, setUndoingTransaction] = useState<Transaction | null>(null);
   const [isUndoing, setIsUndoing] = useState(false);
   const [undoError, setUndoError] = useState('');
+  const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['transactions'],
@@ -76,6 +80,22 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
       setUndoError(error instanceof Error ? error.message : 'Não foi possível desfazer o pagamento.');
     } finally {
       setIsUndoing(false);
+    }
+  }
+
+  async function removeTransaction() {
+    if (!deletingTransaction || isDeleting) return;
+
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteTransaction(deletingTransaction.id);
+      await queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      setDeletingTransaction(null);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Não foi possível excluir a transação.');
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -188,6 +208,17 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                               <RotateCcw size={13} /> Desfazer {isIncome ? 'recebimento' : 'pagamento'}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteError('');
+                              setDeletingTransaction(transaction);
+                            }}
+                            aria-label={`Excluir ${transaction.description}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#f1d5cf] px-2.5 text-[11px] font-medium text-[#9d5143] hover:bg-[#fff8f6]"
+                          >
+                            <Trash2 size={13} /> Excluir
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -224,6 +255,17 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             if (!isUndoing) setUndoingTransaction(null);
           }}
           onConfirm={() => void undoPayment()}
+        />
+      )}
+      {deletingTransaction && (
+        <DeleteTransactionDialog
+          transaction={deletingTransaction}
+          isSubmitting={isDeleting}
+          errorMessage={deleteError}
+          onClose={() => {
+            if (!isDeleting) setDeletingTransaction(null);
+          }}
+          onConfirm={() => void removeTransaction()}
         />
       )}
     </main>

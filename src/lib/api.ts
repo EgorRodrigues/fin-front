@@ -214,4 +214,8 @@ export function patchTransaction(id: string, payload: TransactionPatchRequest): 
   });
 }
 
+export function deleteTransaction(id: string): Promise<void> {
+  return fetchAPI<void>(`/transactions/${id}`, { method: 'DELETE' });
+}
+
 export { Transaction, TransactionListResponse };
