@@ -64,6 +64,7 @@ Todas as dependências estão instaladas no `package.json`.
 
 - **Contas**: Criação e edição de contas bancárias, carteiras e cartões; contas podem ser desativadas sem perder o histórico de transações.
 - **Categorias**: Criação, edição e exclusão de categorias personalizadas; categorias padrão do sistema são protegidas.
+- **Clientes e fornecedores**: Cadastro, edição e exclusão; receitas selecionam clientes e despesas selecionam fornecedores em `merchantOrSource`.
 
 ### Recursos Técnicos
 

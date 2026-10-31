@@ -734,6 +734,189 @@
         }
       }
     },
+    "/business-partners": {
+      "post": {
+        "tags": [
+          "business-partners"
+        ],
+        "summary": "Create Business Partner",
+        "operationId": "create_business_partner_business_partners_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessPartnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPartnerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "business-partners"
+        ],
+        "summary": "List Business Partners",
+        "operationId": "list_business_partners_business_partners_get",
+        "parameters": [
+          {
+            "name": "partnerType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "CUSTOMER",
+                    "SUPPLIER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Partnertype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessPartnerResponse"
+                  },
+                  "title": "Response List Business Partners Business Partners Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-partners/{partner_id}": {
+      "put": {
+        "tags": [
+          "business-partners"
+        ],
+        "summary": "Replace Business Partner",
+        "operationId": "replace_business_partner_business_partners__partner_id__put",
+        "parameters": [
+          {
+            "name": "partner_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Partner Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessPartnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPartnerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "business-partners"
+        ],
+        "summary": "Remove Business Partner",
+        "operationId": "remove_business_partner_business_partners__partner_id__delete",
+        "parameters": [
+          {
+            "name": "partner_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Partner Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -939,6 +1122,78 @@
           "initialBalance"
         ],
         "title": "BankAccountRequest"
+      },
+      "BusinessPartnerData": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "partnerType": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "SUPPLIER"
+            ],
+            "title": "Partnertype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "partnerType"
+        ],
+        "title": "BusinessPartnerData"
+      },
+      "BusinessPartnerRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "partnerType": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "SUPPLIER"
+            ],
+            "title": "Partnertype"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "partnerType"
+        ],
+        "title": "BusinessPartnerRequest"
+      },
+      "BusinessPartnerResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "businessPartnerData": {
+            "$ref": "#/components/schemas/BusinessPartnerData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "businessPartnerData"
+        ],
+        "title": "BusinessPartnerResponse"
       },
       "CategoryData": {
         "properties": {
@@ -1972,10 +2227,5 @@
         "title": "WalletRequest"
       }
     }
-  },
-  "servers": [
-    {
-      "url": "/api"
-    }
-  ]
+  }
 }

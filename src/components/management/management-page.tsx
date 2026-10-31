@@ -2,20 +2,42 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createAccount, createCategory, deactivateAccount, deleteCategory, fetchAPI, replaceAccount, replaceCategory } from '@/lib/api';
-import type { AccountRequest, ApiAccount, ApiCategory, CategoryRequest } from '@/types/api';
+import {
+  createAccount,
+  createBusinessPartner,
+  createCategory,
+  deactivateAccount,
+  deleteBusinessPartner,
+  deleteCategory,
+  fetchAPI,
+  replaceAccount,
+  replaceBusinessPartner,
+  replaceCategory,
+} from '@/lib/api';
+import type {
+  AccountRequest,
+  ApiAccount,
+  ApiBusinessPartner,
+  ApiBusinessPartnerType,
+  ApiCategory,
+  BusinessPartnerRequest,
+  CategoryRequest,
+} from '@/types/api';
 import { formatCurrency } from '@/lib/utils';
-import { Tags, Wallet, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Tags, Wallet, Pencil, Plus, Search, Trash2, UsersRound, X } from 'lucide-react';
 
-type ActiveTab = 'accounts' | 'categories';
+type ActiveTab = 'accounts' | 'categories' | 'business-partners';
 type EntityDialogState =
   | { entity: 'account'; mode: 'create' }
   | { entity: 'account'; mode: 'edit'; account: ApiAccount }
   | { entity: 'category'; mode: 'create' }
-  | { entity: 'category'; mode: 'edit'; category: ApiCategory };
+  | { entity: 'category'; mode: 'edit'; category: ApiCategory }
+  | { entity: 'business-partner'; mode: 'create' }
+  | { entity: 'business-partner'; mode: 'edit'; businessPartner: ApiBusinessPartner };
 type DeleteTarget =
   | { entity: 'account'; account: ApiAccount }
-  | { entity: 'category'; category: ApiCategory };
+  | { entity: 'category'; category: ApiCategory }
+  | { entity: 'business-partner'; businessPartner: ApiBusinessPartner };
 
 const accountTypeLabels: Record<ApiAccount['accountData']['accountType'], string> = {
   BANK_ACCOUNT: 'Conta bancária',
@@ -27,6 +49,11 @@ const categoryNatureLabels: Record<ApiCategory['categoryData']['nature'], string
   INFLOW: 'Receita',
   OUTFLOW: 'Despesa',
   BOTH: 'Receita e despesa',
+};
+
+const businessPartnerTypeLabels: Record<ApiBusinessPartnerType, string> = {
+  CUSTOMER: 'Cliente',
+  SUPPLIER: 'Fornecedor',
 };
 
 const inputClassName = 'mt-1.5 h-10 w-full rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a] outline-none transition focus:border-[#287c68] focus:ring-2 focus:ring-[#287c68]/10';
@@ -52,8 +79,12 @@ export function ManagementPage() {
     queryKey: ['categories'],
     queryFn: () => fetchAPI<ApiCategory[]>('/categories'),
   });
-  const isLoading = accountsQuery.isLoading || categoriesQuery.isLoading;
-  const queryError = accountsQuery.error || categoriesQuery.error;
+  const businessPartnersQuery = useQuery({
+    queryKey: ['business-partners'],
+    queryFn: () => fetchAPI<ApiBusinessPartner[]>('/business-partners'),
+  });
+  const isLoading = accountsQuery.isLoading || categoriesQuery.isLoading || businessPartnersQuery.isLoading;
+  const queryError = accountsQuery.error || categoriesQuery.error || businessPartnersQuery.error;
   const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
   const accounts = (accountsQuery.data ?? []).filter((account) =>
     `${account.accountData.name} ${accountTypeLabels[account.accountData.accountType]}`
@@ -62,6 +93,11 @@ export function ManagementPage() {
   );
   const categories = (categoriesQuery.data ?? []).filter((category) =>
     `${category.categoryData.name} ${categoryNatureLabels[category.categoryData.nature]}`
+      .toLocaleLowerCase('pt-BR')
+      .includes(normalizedSearch),
+  );
+  const businessPartners = (businessPartnersQuery.data ?? []).filter((partner) =>
+    `${partner.businessPartnerData.name} ${businessPartnerTypeLabels[partner.businessPartnerData.partnerType]}`
       .toLocaleLowerCase('pt-BR')
       .includes(normalizedSearch),
   );
@@ -111,6 +147,28 @@ export function ManagementPage() {
     }
   }
 
+  async function saveBusinessPartner(payload: BusinessPartnerRequest) {
+    if (dialog?.entity !== 'business-partner') return;
+    setIsSubmitting(true);
+    setErrorMessage('');
+    try {
+      if (dialog.mode === 'create') {
+        await createBusinessPartner(payload);
+      } else {
+        await replaceBusinessPartner(dialog.businessPartner.id, payload);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['business-partners'] }),
+        queryClient.invalidateQueries({ queryKey: ['transaction-options'] }),
+      ]);
+      setDialog(null);
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function removeEntity() {
     if (!deleteTarget) return;
     setIsSubmitting(true);
@@ -122,12 +180,18 @@ export function ManagementPage() {
           queryClient.invalidateQueries({ queryKey: ['accounts'] }),
           queryClient.invalidateQueries({ queryKey: ['transaction-options'] }),
         ]);
-      } else {
+      } else if (deleteTarget.entity === 'category') {
         await deleteCategory(deleteTarget.category.id);
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['categories'] }),
           queryClient.invalidateQueries({ queryKey: ['transaction-options'] }),
           queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        ]);
+      } else {
+        await deleteBusinessPartner(deleteTarget.businessPartner.id);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['business-partners'] }),
+          queryClient.invalidateQueries({ queryKey: ['transaction-options'] }),
         ]);
       }
       setDeleteTarget(null);
@@ -155,8 +219,8 @@ export function ManagementPage() {
           <div className="mb-2 flex items-center gap-2 text-[11px] font-medium text-[#87918c]">
             <span>Início</span><span>/</span><span className="text-[#287c68]">Cadastros</span>
           </div>
-          <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">Contas e categorias</h1>
-          <p className="mt-1.5 text-[13px] text-[#7c8781]">Gerencie as contas financeiras e categorias das suas movimentações.</p>
+          <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">Cadastros</h1>
+          <p className="mt-1.5 text-[13px] text-[#7c8781]">Gerencie contas, categorias e clientes/fornecedores das suas movimentações.</p>
         </div>
       </div>
 
@@ -178,14 +242,22 @@ export function ManagementPage() {
           >
             <Tags size={15} /> Categorias
           </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('business-partners'); setSearch(''); }}
+            aria-pressed={activeTab === 'business-partners'}
+            className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-xs font-semibold transition-colors ${activeTab === 'business-partners' ? 'bg-[#eaf3ef] text-[#287c68]' : 'text-[#77817d] hover:bg-[#f5f7f6]'}`}
+          >
+            <UsersRound size={15} /> Clientes/fornecedores
+          </button>
         </div>
 
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-md border border-[#e7ebe8] bg-white px-3 text-[#99a29d] sm:flex-none">
             <Search size={15} />
             <input
-              aria-label={`Buscar ${activeTab === 'accounts' ? 'contas' : 'categorias'}`}
-              placeholder={`Buscar ${activeTab === 'accounts' ? 'contas' : 'categorias'}...`}
+              aria-label={`Buscar ${activeTab === 'accounts' ? 'contas' : activeTab === 'categories' ? 'categorias' : 'clientes e fornecedores'}`}
+              placeholder={`Buscar ${activeTab === 'accounts' ? 'contas' : activeTab === 'categories' ? 'categorias' : 'clientes e fornecedores'}...`}
               className="w-full bg-transparent text-xs text-[#34423a] outline-none placeholder:text-[#a2aaa6]"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -193,10 +265,16 @@ export function ManagementPage() {
           </label>
           <button
             type="button"
-            onClick={() => openDialog(activeTab === 'accounts' ? { entity: 'account', mode: 'create' } : { entity: 'category', mode: 'create' })}
+            onClick={() => openDialog(
+              activeTab === 'accounts'
+                ? { entity: 'account', mode: 'create' }
+                : activeTab === 'categories'
+                  ? { entity: 'category', mode: 'create' }
+                  : { entity: 'business-partner', mode: 'create' },
+            )}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#216b5a]"
           >
-            <Plus size={15} /> Nova {activeTab === 'accounts' ? 'conta' : 'categoria'}
+            <Plus size={15} /> {activeTab === 'accounts' ? 'Nova conta' : activeTab === 'categories' ? 'Nova categoria' : 'Novo cliente/fornecedor'}
           </button>
         </div>
       </div>
@@ -206,7 +284,11 @@ export function ManagementPage() {
           <span>Não foi possível carregar os cadastros. {getErrorMessage(queryError)}</span>
           <button
             className="font-semibold underline underline-offset-2"
-            onClick={() => void Promise.all([accountsQuery.refetch(), categoriesQuery.refetch()])}
+            onClick={() => void Promise.all([
+              accountsQuery.refetch(),
+              categoriesQuery.refetch(),
+              businessPartnersQuery.refetch(),
+            ])}
           >
             Tentar novamente
           </button>
@@ -282,7 +364,7 @@ export function ManagementPage() {
             </div>
           </div>
         )
-      ) : categories.length === 0 ? (
+      ) : activeTab === 'categories' ? categories.length === 0 ? (
         <EmptyState
           icon={Tags}
           title={normalizedSearch ? 'Nenhuma categoria encontrada' : 'Nenhuma categoria cadastrada'}
@@ -339,6 +421,51 @@ export function ManagementPage() {
             </table>
           </div>
         </div>
+      ) : businessPartners.length === 0 ? (
+        <EmptyState
+          icon={UsersRound}
+          title={normalizedSearch ? 'Nenhum cadastro encontrado' : 'Nenhum cliente ou fornecedor cadastrado'}
+          description={normalizedSearch ? 'Tente outra busca.' : 'Cadastre clientes para receitas e fornecedores para despesas.'}
+        />
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left">
+              <thead><tr className="bg-[#fafbfa] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#929b96]"><th className="px-6 py-3">Nome</th><th className="px-4 py-3">Tipo</th><th className="px-6 py-3 text-right">Ações</th></tr></thead>
+              <tbody>
+                {businessPartners.map((businessPartner) => {
+                  const data = businessPartner.businessPartnerData;
+                  return (
+                    <tr key={businessPartner.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
+                      <td className="px-6 py-4 font-medium text-[#37453d]">{data.name}</td>
+                      <td className="px-4 py-4 text-[#77817b]">{businessPartnerTypeLabels[data.partnerType]}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openDialog({ entity: 'business-partner', mode: 'edit', businessPartner })}
+                            aria-label={`Editar ${businessPartnerTypeLabels[data.partnerType].toLocaleLowerCase('pt-BR')} ${data.name}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#dfe5e1] px-2.5 text-[11px] font-medium text-[#56635b] hover:bg-[#f5f7f6]"
+                          >
+                            <Pencil size={13} /> Editar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDeleteDialog({ entity: 'business-partner', businessPartner })}
+                            aria-label={`Excluir ${businessPartnerTypeLabels[data.partnerType].toLocaleLowerCase('pt-BR')} ${data.name}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#f1d5cf] px-2.5 text-[11px] font-medium text-[#9d5143] hover:bg-[#fff8f6]"
+                          >
+                            <Trash2 size={13} /> Excluir
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {dialog && (
@@ -349,6 +476,7 @@ export function ManagementPage() {
           onClose={() => { if (!isSubmitting) setDialog(null); }}
           onSaveAccount={(payload) => void saveAccount(payload)}
           onSaveCategory={(payload) => void saveCategory(payload)}
+          onSaveBusinessPartner={(payload) => void saveBusinessPartner(payload)}
         />
       )}
       {deleteTarget && (
@@ -389,6 +517,7 @@ function ManagementFormModal({
   onClose,
   onSaveAccount,
   onSaveCategory,
+  onSaveBusinessPartner,
 }: {
   dialog: EntityDialogState;
   isSubmitting: boolean;
@@ -396,10 +525,16 @@ function ManagementFormModal({
   onClose: () => void;
   onSaveAccount: (payload: AccountRequest) => void;
   onSaveCategory: (payload: CategoryRequest) => void;
+  onSaveBusinessPartner: (payload: BusinessPartnerRequest) => void;
 }) {
   const account = dialog.entity === 'account' && dialog.mode === 'edit' ? dialog.account : undefined;
   const category = dialog.entity === 'category' && dialog.mode === 'edit' ? dialog.category : undefined;
-  const [name, setName] = useState(account?.accountData.name ?? category?.categoryData.name ?? '');
+  const businessPartner = dialog.entity === 'business-partner' && dialog.mode === 'edit'
+    ? dialog.businessPartner
+    : undefined;
+  const [name, setName] = useState(
+    account?.accountData.name ?? category?.categoryData.name ?? businessPartner?.businessPartnerData.name ?? '',
+  );
   const [colorHex, setColorHex] = useState(account?.accountData.colorHex ?? category?.categoryData.colorHex ?? '#287c68');
   const [accountType, setAccountType] = useState<ApiAccount['accountData']['accountType']>(account?.accountData.accountType ?? 'BANK_ACCOUNT');
   const [initialBalance, setInitialBalance] = useState(account?.accountData.initialBalance ?? '0.00');
@@ -409,8 +544,14 @@ function ManagementFormModal({
   const [dueDate, setDueDate] = useState(String(account?.accountData.dueDate ?? 1));
   const [nature, setNature] = useState<ApiCategory['categoryData']['nature']>(category?.categoryData.nature ?? 'OUTFLOW');
   const [iconKey, setIconKey] = useState(category?.categoryData.iconKey ?? '');
+  const [businessPartnerType, setBusinessPartnerType] = useState<ApiBusinessPartnerType>(
+    businessPartner?.businessPartnerData.partnerType ?? 'CUSTOMER',
+  );
   const isAccount = dialog.entity === 'account';
-  const title = `${dialog.mode === 'create' ? 'Nova' : 'Editar'} ${isAccount ? 'conta' : 'categoria'}`;
+  const isCategory = dialog.entity === 'category';
+  const isBusinessPartner = dialog.entity === 'business-partner';
+  const entityLabel = isAccount ? 'conta' : isCategory ? 'categoria' : 'cliente/fornecedor';
+  const title = `${dialog.mode === 'create' ? (isBusinessPartner ? 'Novo' : 'Nova') : 'Editar'} ${entityLabel}`;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -449,12 +590,17 @@ function ManagementFormModal({
           dueDate: Number(dueDate),
         });
       }
-    } else {
+    } else if (isCategory) {
       onSaveCategory({
         name: name.trim(),
         nature,
         colorHex: colorHex || null,
         iconKey: iconKey.trim() || null,
+      });
+    } else {
+      onSaveBusinessPartner({
+        name: name.trim(),
+        partnerType: businessPartnerType,
       });
     }
   }
@@ -470,7 +616,13 @@ function ManagementFormModal({
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-[#edf0ee] bg-white px-5 py-4 sm:px-6">
           <div>
             <h2 id="management-modal-title" className="text-lg font-semibold text-[#1b2722]">{title}</h2>
-            <p className="mt-1 text-xs text-[#818c85]">{isAccount ? 'Informe os dados da conta financeira.' : 'Defina como a categoria será usada.'}</p>
+            <p className="mt-1 text-xs text-[#818c85]">
+              {isAccount
+                ? 'Informe os dados da conta financeira.'
+                : isCategory
+                  ? 'Defina como a categoria será usada.'
+                  : 'Cadastre quem paga ou recebe nas suas transações.'}
+            </p>
           </div>
           <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-[#77817b] hover:bg-[#f3f5f4] disabled:opacity-50" aria-label="Fechar janela" onClick={onClose} disabled={isSubmitting}>
             <X size={18} />
@@ -479,16 +631,18 @@ function ManagementFormModal({
         <form onSubmit={submitForm} className="space-y-4 px-5 py-5 sm:px-6">
           <label className={labelClassName}>
             Nome
-            <input className={inputClassName} value={name} onChange={(event) => setName(event.target.value)} required minLength={1} maxLength={120} />
+            <input className={inputClassName} value={name} onChange={(event) => setName(event.target.value)} required minLength={1} maxLength={isBusinessPartner ? 200 : 120} />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={labelClassName}>
-              Cor
-              <span className="mt-1.5 flex h-10 items-center gap-3 rounded-md border border-[#dfe5e1] bg-white px-3">
-                <input type="color" aria-label="Escolher cor" value={colorHex || '#287c68'} onChange={(event) => setColorHex(event.target.value)} className="h-7 w-8 cursor-pointer border-0 bg-transparent p-0" />
-                <input aria-label="Código da cor" value={colorHex} onChange={(event) => setColorHex(event.target.value)} pattern="^#[0-9A-Fa-f]{6}$" maxLength={7} className="w-full bg-transparent text-sm text-[#34423a] outline-none" />
-              </span>
-            </label>
+            {!isBusinessPartner && (
+              <label className={labelClassName}>
+                Cor
+                <span className="mt-1.5 flex h-10 items-center gap-3 rounded-md border border-[#dfe5e1] bg-white px-3">
+                  <input type="color" aria-label="Escolher cor" value={colorHex || '#287c68'} onChange={(event) => setColorHex(event.target.value)} className="h-7 w-8 cursor-pointer border-0 bg-transparent p-0" />
+                  <input aria-label="Código da cor" value={colorHex} onChange={(event) => setColorHex(event.target.value)} pattern="^#[0-9A-Fa-f]{6}$" maxLength={7} className="w-full bg-transparent text-sm text-[#34423a] outline-none" />
+                </span>
+              </label>
+            )}
             {isAccount ? (
               <label className={labelClassName}>
                 Tipo de conta
@@ -498,13 +652,25 @@ function ManagementFormModal({
                   <option value="CREDIT_CARD">Cartão de crédito</option>
                 </select>
               </label>
-            ) : (
+            ) : isCategory ? (
               <label className={labelClassName}>
                 Aplicação
                 <select className={inputClassName} value={nature} onChange={(event) => setNature(event.target.value as ApiCategory['categoryData']['nature'])}>
                   <option value="OUTFLOW">Despesa</option>
                   <option value="INFLOW">Receita</option>
                   <option value="BOTH">Receita e despesa</option>
+                </select>
+              </label>
+            ) : (
+              <label className={labelClassName}>
+                Tipo de cadastro
+                <select
+                  className={inputClassName}
+                  value={businessPartnerType}
+                  onChange={(event) => setBusinessPartnerType(event.target.value as ApiBusinessPartnerType)}
+                >
+                  <option value="CUSTOMER">Cliente</option>
+                  <option value="SUPPLIER">Fornecedor</option>
                 </select>
               </label>
             )}
@@ -544,7 +710,7 @@ function ManagementFormModal({
               </label>
             </div>
           )}
-          {!isAccount && (
+          {isCategory && (
             <label className={labelClassName}>
               Identificador do ícone (opcional)
               <input className={inputClassName} value={iconKey} onChange={(event) => setIconKey(event.target.value)} maxLength={80} />
@@ -580,7 +746,12 @@ function DeleteConfirmation({
   onConfirm: () => void;
 }) {
   const isAccount = target.entity === 'account';
-  const name = isAccount ? target.account.accountData.name : target.category.categoryData.name;
+  const isCategory = target.entity === 'category';
+  const name = isAccount
+    ? target.account.accountData.name
+    : isCategory
+      ? target.category.categoryData.name
+      : target.businessPartner.businessPartnerData.name;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -604,17 +775,21 @@ function DeleteConfirmation({
           <button type="button" className="grid h-8 w-8 place-items-center rounded-md text-[#77817b] hover:bg-[#f3f5f4]" aria-label="Fechar confirmação" onClick={onClose} disabled={isSubmitting}><X size={18} /></button>
         </div>
         <div className="px-5 pb-5 pt-3">
-          <h2 id="delete-dialog-title" className="text-base font-semibold text-[#1b2722]">{isAccount ? 'Desativar conta?' : 'Excluir categoria?'}</h2>
+          <h2 id="delete-dialog-title" className="text-base font-semibold text-[#1b2722]">
+            {isAccount ? 'Desativar conta?' : isCategory ? 'Excluir categoria?' : 'Excluir cliente/fornecedor?'}
+          </h2>
           <p className="mt-2 text-sm leading-6 text-[#77817b]">
             {isAccount
               ? <>A conta <span className="font-medium text-[#34423a]">{name}</span> ficará inativa e não poderá ser selecionada em novas transações. O histórico será preservado.</>
-              : <>A categoria <span className="font-medium text-[#34423a]">{name}</span> será removida. Categorias vinculadas a transações não podem ser excluídas.</>}
+              : isCategory
+                ? <>A categoria <span className="font-medium text-[#34423a]">{name}</span> será removida. Categorias vinculadas a transações não podem ser excluídas.</>
+                : <>O cadastro <span className="font-medium text-[#34423a]">{name}</span> será removido. Transações existentes continuarão exibindo o nome salvo.</>}
           </p>
           {errorMessage && <p role="alert" className="mt-4 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-3 py-2.5 text-xs text-[#9d5143]">{errorMessage}</p>}
           <div className="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row">
             <button type="button" onClick={onClose} disabled={isSubmitting} className="h-10 rounded-md border border-[#dfe5e1] px-4 text-sm font-medium text-[#56635b] hover:bg-[#f7f9f8] disabled:opacity-50">Cancelar</button>
             <button type="button" onClick={onConfirm} disabled={isSubmitting} className="h-10 rounded-md bg-[#b45f50] px-4 text-sm font-semibold text-white hover:bg-[#9d5143] disabled:cursor-not-allowed disabled:opacity-60">
-              {isSubmitting ? 'Processando...' : isAccount ? 'Desativar conta' : 'Excluir categoria'}
+              {isSubmitting ? 'Processando...' : isAccount ? 'Desativar conta' : isCategory ? 'Excluir categoria' : 'Excluir cadastro'}
             </button>
           </div>
         </div>

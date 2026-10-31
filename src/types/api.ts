@@ -2,6 +2,7 @@ export type ApiTransactionNature = 'INFLOW' | 'OUTFLOW';
 export type ApiTransactionType = 'CREDIT_CARD' | 'DEBIT_CARD' | 'PIX' | 'BOLETO' | 'CASH' | 'TRANSFER';
 export type ApiTransactionStatus = 'PENDING' | 'COMPLETED' | 'REFUNDED' | 'FAILED';
 export type ApiCategoryNature = 'INFLOW' | 'OUTFLOW' | 'BOTH';
+export type ApiBusinessPartnerType = 'CUSTOMER' | 'SUPPLIER';
 
 export interface ApiTransactionData {
   transactionDate: string;
@@ -49,6 +50,17 @@ export interface ApiCategory {
   isDefault: boolean;
   createdAt: string;
   categoryData: ApiCategoryData;
+}
+
+export interface ApiBusinessPartnerData {
+  name: string;
+  partnerType: ApiBusinessPartnerType;
+}
+
+export interface ApiBusinessPartner {
+  id: string;
+  createdAt: string;
+  businessPartnerData: ApiBusinessPartnerData;
 }
 
 export interface ApiAccountData {
@@ -127,4 +139,9 @@ export interface CategoryRequest {
   nature: ApiCategoryNature;
   colorHex: string | null;
   iconKey: string | null;
+}
+
+export interface BusinessPartnerRequest {
+  name: string;
+  partnerType: ApiBusinessPartnerType;
 }

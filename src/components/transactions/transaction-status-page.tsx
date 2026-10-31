@@ -210,6 +210,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           type={view.type}
           accounts={options.accounts}
           categories={options.categories}
+          businessPartners={options.businessPartners}
           onClose={() => setModal(null)}
           onSubmit={saveTransaction}
         />

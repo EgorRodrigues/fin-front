@@ -1,9 +1,11 @@
 import type {
   ApiAccount,
+  ApiBusinessPartner,
   ApiCategory,
   ApiTransaction,
   ApiTransactionPage,
   AccountRequest,
+  BusinessPartnerRequest,
   CategoryRequest,
   TransactionPatchRequest,
   TransactionRequest,
@@ -82,6 +84,27 @@ export function deleteCategory(id: string): Promise<void> {
   return fetchAPI<void>(`/categories/${id}`, { method: 'DELETE' });
 }
 
+export function createBusinessPartner(payload: BusinessPartnerRequest): Promise<ApiBusinessPartner> {
+  return fetchAPI<ApiBusinessPartner>('/business-partners', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceBusinessPartner(
+  id: string,
+  payload: BusinessPartnerRequest,
+): Promise<ApiBusinessPartner> {
+  return fetchAPI<ApiBusinessPartner>(`/business-partners/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteBusinessPartner(id: string): Promise<void> {
+  return fetchAPI<void>(`/business-partners/${id}`, { method: 'DELETE' });
+}
+
 const paymentTypeLabels: Record<ApiTransaction['transactionData']['transactionType'], string> = {
   CREDIT_CARD: 'Cartão de crédito',
   DEBIT_CARD: 'Cartão de débito',
@@ -130,12 +153,21 @@ function normalizeTransaction(
   };
 }
 
-export async function fetchTransactionOptions(): Promise<{ accounts: ApiAccount[]; categories: ApiCategory[] }> {
-  const [accounts, categories] = await Promise.all([
+export async function fetchTransactionOptions(): Promise<{
+  accounts: ApiAccount[];
+  categories: ApiCategory[];
+  businessPartners: ApiBusinessPartner[];
+}> {
+  const [accounts, categories, businessPartners] = await Promise.all([
     fetchAPI<ApiAccount[]>('/accounts'),
     fetchAPI<ApiCategory[]>('/categories'),
+    fetchAPI<ApiBusinessPartner[]>('/business-partners'),
   ]);
-  return { accounts: accounts.filter((account) => account.isActive), categories };
+  return {
+    accounts: accounts.filter((account) => account.isActive),
+    categories,
+    businessPartners,
+  };
 }
 
 export async function fetchTransactions(): Promise<TransactionListResponse> {

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { X } from 'lucide-react';
-import type { ApiAccount, ApiCategory, TransactionRequest } from '@/types/api';
+import type { ApiAccount, ApiBusinessPartner, ApiCategory, TransactionRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency } from '@/lib/utils';
 
@@ -13,6 +14,7 @@ interface TransactionModalProps {
   type: Transaction['type'];
   accounts: ApiAccount[];
   categories: ApiCategory[];
+  businessPartners: ApiBusinessPartner[];
   transaction?: Transaction;
   onClose: () => void;
   onSubmit: (payload: TransactionRequest) => Promise<void>;
@@ -45,6 +47,7 @@ export function TransactionModal({
   type,
   accounts,
   categories,
+  businessPartners,
   transaction,
   onClose,
   onSubmit,
@@ -70,6 +73,13 @@ export function TransactionModal({
   const nature = type === 'income' ? 'INFLOW' : 'OUTFLOW';
   const availableCategories = categories.filter(
     (category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH',
+  );
+  const businessPartnerType = nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER';
+  const availableBusinessPartners = businessPartners.filter(
+    (partner) => partner.businessPartnerData.partnerType === businessPartnerType,
+  );
+  const hasSavedBusinessPartner = availableBusinessPartners.some(
+    (partner) => partner.businessPartnerData.name === merchantOrSource,
   );
   const amountNumber = Number(amount);
   const interestNumber = Number(interest);
@@ -214,8 +224,32 @@ export function TransactionModal({
                   <input className={fieldClassName} value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={250} />
                 </label>
                 <label className={labelClassName}>
-                  Origem / favorecido
-                  <input className={fieldClassName} value={merchantOrSource} onChange={(event) => setMerchantOrSource(event.target.value)} maxLength={200} />
+                  {nature === 'INFLOW' ? 'Cliente / origem' : 'Fornecedor / favorecido'}
+                  <select
+                    className={fieldClassName}
+                    value={merchantOrSource}
+                    onChange={(event) => setMerchantOrSource(event.target.value)}
+                  >
+                    <option value="">Não informado</option>
+                    {transaction?.merchantOrSource && !hasSavedBusinessPartner && (
+                      <option value={transaction.merchantOrSource}>
+                        {transaction.merchantOrSource} (cadastro antigo)
+                      </option>
+                    )}
+                    {availableBusinessPartners.map((partner) => (
+                      <option key={partner.id} value={partner.businessPartnerData.name}>
+                        {partner.businessPartnerData.name}
+                      </option>
+                    ))}
+                  </select>
+                  {availableBusinessPartners.length === 0 && (
+                    <span className="mt-1 block text-[10px] font-normal text-[#929b96]">
+                      Nenhum {nature === 'INFLOW' ? 'cliente' : 'fornecedor'} cadastrado.{' '}
+                      <Link href="/cadastros" className="font-medium text-[#287c68] underline underline-offset-2">
+                        Criar cadastro
+                      </Link>
+                    </span>
+                  )}
                 </label>
                 <label className={labelClassName}>
                   Tipo de transação
