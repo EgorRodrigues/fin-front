@@ -3,6 +3,8 @@ import type {
   ApiCategory,
   ApiTransaction,
   ApiTransactionPage,
+  AccountRequest,
+  CategoryRequest,
   TransactionPatchRequest,
   TransactionRequest,
 } from '@/types/api';
@@ -37,7 +39,47 @@ export async function fetchAPI<T>(endpoint: string, options?: RequestInit): Prom
     throw new Error(`API error: ${message}`);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json();
+}
+
+export function createAccount(payload: AccountRequest): Promise<ApiAccount> {
+  return fetchAPI<ApiAccount>('/accounts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceAccount(id: string, payload: AccountRequest): Promise<ApiAccount> {
+  return fetchAPI<ApiAccount>(`/accounts/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deactivateAccount(id: string): Promise<void> {
+  return fetchAPI<void>(`/accounts/${id}`, { method: 'DELETE' });
+}
+
+export function createCategory(payload: CategoryRequest): Promise<ApiCategory> {
+  return fetchAPI<ApiCategory>('/categories', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceCategory(id: string, payload: CategoryRequest): Promise<ApiCategory> {
+  return fetchAPI<ApiCategory>(`/categories/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCategory(id: string): Promise<void> {
+  return fetchAPI<void>(`/categories/${id}`, { method: 'DELETE' });
 }
 
 const paymentTypeLabels: Record<ApiTransaction['transactionData']['transactionType'], string> = {

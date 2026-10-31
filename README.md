@@ -60,6 +60,11 @@ Todas as dependências estão instaladas no `package.json`.
 - **Status visuais**: Ícones coloridos para status (pago, pendente, atrasado)
 - **Indicadores de tipo**: Receitas em verde, despesas em vermelho
 
+### Cadastros
+
+- **Contas**: Criação e edição de contas bancárias, carteiras e cartões; contas podem ser desativadas sem perder o histórico de transações.
+- **Categorias**: Criação, edição e exclusão de categorias personalizadas; categorias padrão do sistema são protegidas.
+
 ### Recursos Técnicos
 
 - **React Query**: Cache automático e atualização automática

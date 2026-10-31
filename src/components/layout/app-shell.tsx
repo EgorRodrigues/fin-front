@@ -10,6 +10,7 @@ import {
   Check,
   LayoutDashboard,
   Menu,
+  Settings2,
   Wallet,
   X,
   type LucideIcon,
@@ -19,6 +20,7 @@ import { transactionViews, type TransactionViewKey } from '@/lib/transaction-vie
 const primaryLinks = [
   { label: 'Visão geral', href: '/', icon: LayoutDashboard },
   { label: 'Transações', href: '/#transactions', icon: ArrowLeftRight },
+  { label: 'Cadastros', href: '/cadastros', icon: Settings2 },
 ] satisfies { label: string; href: string; icon: LucideIcon }[];
 
 const accountLinks: { key: TransactionViewKey; icon: LucideIcon }[] = [
@@ -34,7 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeView = accountLinks
     .map(({ key }) => transactionViews[key])
     .find((view) => view.href === pathname);
-  const pageTitle = activeView?.title ?? (pathname === '/' ? 'Visão geral' : 'Financy');
+  const pageTitle = activeView?.title ?? (pathname === '/' ? 'Visão geral' : pathname === '/cadastros' ? 'Cadastros' : 'Financy');
 
   function closeMenu() {
     setMobileNavOpen(false);
@@ -66,7 +68,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="px-3 pb-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#a2aaa6]">Principal</p>
           <div className="space-y-1">
             {primaryLinks.map(({ label, href, icon: Icon }) => {
-              const active = href === '/' ? pathname === '/' : !href.includes('#') && pathname === href;
+              const active = href === '/'
+                ? pathname === '/'
+                : href.includes('#')
+                  ? false
+                  : pathname === href;
               return (
                 <Link
                   key={href}

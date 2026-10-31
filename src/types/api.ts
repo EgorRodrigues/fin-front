@@ -54,6 +54,12 @@ export interface ApiCategory {
 export interface ApiAccountData {
   name: string;
   accountType: 'BANK_ACCOUNT' | 'WALLET' | 'CREDIT_CARD';
+  colorHex?: string | null;
+  initialBalance?: string | null;
+  bankName?: string | null;
+  creditLimit?: string | null;
+  closingDay?: number | null;
+  dueDate?: number | null;
 }
 
 export interface ApiAccount {
@@ -91,4 +97,34 @@ export interface TransactionPatchRequest {
   description?: string | null;
   categoryId?: string | null;
   accountId?: string | null;
+}
+
+export type AccountRequest =
+  | {
+      name: string;
+      accountType: 'BANK_ACCOUNT';
+      colorHex: string | null;
+      initialBalance: string;
+      bankName: string | null;
+    }
+  | {
+      name: string;
+      accountType: 'WALLET';
+      colorHex: string | null;
+      initialBalance: string;
+    }
+  | {
+      name: string;
+      accountType: 'CREDIT_CARD';
+      colorHex: string | null;
+      creditLimit: string;
+      closingDay: number;
+      dueDate: number;
+    };
+
+export interface CategoryRequest {
+  name: string;
+  nature: ApiCategoryNature;
+  colorHex: string | null;
+  iconKey: string | null;
 }

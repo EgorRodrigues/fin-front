@@ -622,6 +622,118 @@
         }
       }
     },
+    "/accounts/{account_id}": {
+      "put": {
+        "tags": [
+          "accounts",
+          "accounts",
+          "categories",
+          "transactions"
+        ],
+        "summary": "Replace Account",
+        "operationId": "replace_account_accounts__account_id__put",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BankAccountRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WalletRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreditCardRequest"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "accountType",
+                  "mapping": {
+                    "BANK_ACCOUNT": "#/components/schemas/BankAccountRequest",
+                    "WALLET": "#/components/schemas/WalletRequest",
+                    "CREDIT_CARD": "#/components/schemas/CreditCardRequest"
+                  }
+                },
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "accounts",
+          "accounts",
+          "categories",
+          "transactions"
+        ],
+        "summary": "Deactivate Account",
+        "operationId": "deactivate_account_accounts__account_id__delete",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
