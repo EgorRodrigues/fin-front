@@ -1,4 +1,11 @@
-import type { ApiAccount, ApiCategory, ApiTransaction, ApiTransactionPage, TransactionRequest } from '@/types/api';
+import type {
+  ApiAccount,
+  ApiCategory,
+  ApiTransaction,
+  ApiTransactionPage,
+  TransactionPatchRequest,
+  TransactionRequest,
+} from '@/types/api';
 import type { Transaction, TransactionListResponse } from '@/types/transaction';
 
 const API_BASE_URL = 'http://localhost:8000/api';
@@ -122,6 +129,13 @@ export function createTransaction(payload: TransactionRequest): Promise<ApiTrans
 export function replaceTransaction(id: string, payload: TransactionRequest): Promise<ApiTransaction> {
   return fetchAPI<ApiTransaction>(`/transactions/${id}`, {
     method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function patchTransaction(id: string, payload: TransactionPatchRequest): Promise<ApiTransaction> {
+  return fetchAPI<ApiTransaction>(`/transactions/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }

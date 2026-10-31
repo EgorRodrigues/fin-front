@@ -84,3 +84,11 @@ export interface TransactionRequest {
   originalTransactionId: string | null;
   status?: ApiTransactionStatus;
 }
+
+export interface TransactionPatchRequest {
+  status?: ApiTransactionStatus | null;
+  clearingDate?: string | null;
+  description?: string | null;
+  categoryId?: string | null;
+  accountId?: string | null;
+}

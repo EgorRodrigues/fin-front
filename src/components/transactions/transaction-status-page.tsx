@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, Search } from 'lucide-react';
-import { createTransaction, fetchTransactionOptions, fetchTransactions, replaceTransaction } from '@/lib/api';
+import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, RotateCcw, Search } from 'lucide-react';
+import { createTransaction, fetchTransactionOptions, fetchTransactions, patchTransaction, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
 import type { TransactionRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { TransactionModal } from './transaction-modal';
+import { UndoTransactionDialog } from './undo-transaction-dialog';
 
 const statusPresentation = {
   paid: { label: 'Concluído', className: 'bg-[#eaf3ef] text-[#287c68]' },
@@ -26,6 +27,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const view = transactionViews[viewKey];
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [undoingTransaction, setUndoingTransaction] = useState<Transaction | null>(null);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const [undoError, setUndoError] = useState('');
   const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['transactions'],
@@ -57,6 +61,22 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     }
     await queryClient.invalidateQueries({ queryKey: ['transactions'] });
     setModal(null);
+  }
+
+  async function undoPayment() {
+    if (!undoingTransaction || isUndoing) return;
+
+    setIsUndoing(true);
+    setUndoError('');
+    try {
+      await patchTransaction(undoingTransaction.id, { status: 'PENDING' });
+      await queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      setUndoingTransaction(null);
+    } catch (error) {
+      setUndoError(error instanceof Error ? error.message : 'Não foi possível desfazer o pagamento.');
+    } finally {
+      setIsUndoing(false);
+    }
   }
 
   return (
@@ -156,6 +176,18 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                               <CircleDollarSign size={14} /> {isIncome ? 'Receber' : 'Pagar'}
                             </button>
                           )}
+                          {transaction.status === 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUndoError('');
+                                setUndoingTransaction(transaction);
+                              }}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#dfe5e1] px-2.5 text-[11px] font-medium text-[#56635b] hover:bg-[#f5f7f6]"
+                            >
+                              <RotateCcw size={13} /> Desfazer {isIncome ? 'recebimento' : 'pagamento'}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -180,6 +212,17 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           categories={options.categories}
           onClose={() => setModal(null)}
           onSubmit={saveTransaction}
+        />
+      )}
+      {undoingTransaction && (
+        <UndoTransactionDialog
+          transaction={undoingTransaction}
+          isSubmitting={isUndoing}
+          errorMessage={undoError}
+          onClose={() => {
+            if (!isUndoing) setUndoingTransaction(null);
+          }}
+          onConfirm={() => void undoPayment()}
         />
       )}
     </main>
