@@ -67,6 +67,7 @@ export interface ApiAccountData {
   name: string;
   accountType: 'BANK_ACCOUNT' | 'WALLET' | 'CREDIT_CARD';
   colorHex?: string | null;
+  iconKey?: string | null;
   initialBalance?: string | null;
   bankName?: string | null;
   creditLimit?: string | null;
@@ -116,6 +117,7 @@ export type AccountRequest =
       name: string;
       accountType: 'BANK_ACCOUNT';
       colorHex: string | null;
+      iconKey?: string | null;
       initialBalance: string;
       bankName: string | null;
     }
@@ -123,12 +125,14 @@ export type AccountRequest =
       name: string;
       accountType: 'WALLET';
       colorHex: string | null;
+      iconKey?: string | null;
       initialBalance: string;
     }
   | {
       name: string;
       accountType: 'CREDIT_CARD';
       colorHex: string | null;
+      iconKey?: string | null;
       creditLimit: string;
       closingDay: number;
       dueDate: number;

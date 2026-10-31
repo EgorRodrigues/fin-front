@@ -17,15 +17,15 @@ export default function IconCatalogPage() {
         </div>
         <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">Catálogo de ícones</h1>
         <p className="mt-1.5 max-w-2xl text-[13px] leading-6 text-[#7c8781]">
-          Escolha um identificador abaixo e informe-o no campo “Identificador do ícone” ao criar ou editar uma categoria.
-          A chave é exatamente o texto exibido em cada cartão.
+          Escolha um identificador abaixo e informe-o no campo “Identificador do ícone” ao criar ou editar uma conta
+          ou categoria. A chave é exatamente o texto exibido em cada cartão.
         </p>
       </div>
 
       <div className="mb-6 rounded-lg border border-[#dce9e2] bg-[#f0f7f3] px-4 py-3 text-sm leading-6 text-[#52655a]">
         <strong className="font-semibold text-[#287c68]">Como usar:</strong>{' '}
-        por exemplo, informe <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs text-[#34423a]">shopping-cart</code>{' '}
-        para exibir o ícone de compras. Se o campo ficar vazio ou receber uma chave desconhecida, a categoria usa o ícone genérico.
+        por exemplo, informe <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs text-[#34423a]">wallet</code>{' '}
+        para exibir o ícone de carteira. Se o campo ficar vazio ou receber uma chave desconhecida, será exibido o ícone genérico.
       </div>
 
       <section aria-label="Ícones disponíveis" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

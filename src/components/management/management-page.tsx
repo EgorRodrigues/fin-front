@@ -326,7 +326,9 @@ export function ManagementPage() {
                       <tr key={account.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <span className="h-3 w-3 shrink-0 rounded-full border border-black/5" style={{ backgroundColor: data.colorHex || '#287c68' }} />
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#f0f4f1]" style={{ color: data.colorHex || '#287c68' }}>
+                              <CategoryIcon iconKey={data.iconKey} />
+                            </span>
                             <span className="font-medium text-[#37453d]">{data.name}</span>
                           </div>
                         </td>
@@ -541,6 +543,7 @@ function ManagementFormModal({
     account?.accountData.name ?? category?.categoryData.name ?? businessPartner?.businessPartnerData.name ?? '',
   );
   const [colorHex, setColorHex] = useState(account?.accountData.colorHex ?? category?.categoryData.colorHex ?? '#287c68');
+  const [accountIconKey, setAccountIconKey] = useState(account?.accountData.iconKey ?? '');
   const [accountType, setAccountType] = useState<ApiAccount['accountData']['accountType']>(account?.accountData.accountType ?? 'BANK_ACCOUNT');
   const [initialBalance, setInitialBalance] = useState(account?.accountData.initialBalance ?? '0.00');
   const [bankName, setBankName] = useState(account?.accountData.bankName ?? '');
@@ -575,6 +578,7 @@ function ManagementFormModal({
           name: name.trim(),
           accountType,
           colorHex: colorHex || null,
+          iconKey: accountIconKey.trim() || null,
           initialBalance,
           bankName: bankName.trim() || null,
         });
@@ -583,6 +587,7 @@ function ManagementFormModal({
           name: name.trim(),
           accountType,
           colorHex: colorHex || null,
+          iconKey: accountIconKey.trim() || null,
           initialBalance,
         });
       } else {
@@ -590,6 +595,7 @@ function ManagementFormModal({
           name: name.trim(),
           accountType,
           colorHex: colorHex || null,
+          iconKey: accountIconKey.trim() || null,
           creditLimit,
           closingDay: Number(closingDay),
           dueDate: Number(dueDate),
@@ -715,22 +721,29 @@ function ManagementFormModal({
               </label>
             </div>
           )}
-          {isCategory && (
+          {(isCategory || isAccount) && (
             <div>
               <label className={labelClassName}>
                 Identificador do ícone (opcional)
-                <input className={inputClassName} value={iconKey} onChange={(event) => setIconKey(event.target.value)} maxLength={80} />
+                <input
+                  className={inputClassName}
+                  value={isAccount ? accountIconKey : iconKey}
+                  onChange={(event) => (isAccount ? setAccountIconKey(event.target.value) : setIconKey(event.target.value))}
+                  maxLength={80}
+                />
               </label>
               <div className="mt-2 flex items-center gap-2 text-[11px] text-[#7c8781]">
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-[#f0f4f1] text-[#287c68]">
-                  <CategoryIcon iconKey={iconKey} size={15} />
+                  <CategoryIcon iconKey={isAccount ? accountIconKey : iconKey} size={15} />
                 </span>
                 <span>
                   Prévia do ícone. Consulte o{' '}
                   <Link href="/documentacao/icones" target="_blank" className="font-medium text-[#287c68] underline underline-offset-2">
                     catálogo de ícones
                   </Link>
-                  .{iconKey.trim() && !isCategoryIconKey(iconKey) ? ' Chave não encontrada; será exibido o ícone genérico.' : ''}
+                  .{(isAccount ? accountIconKey : iconKey).trim() && !isCategoryIconKey(isAccount ? accountIconKey : iconKey)
+                    ? ' Chave não encontrada; será exibido o ícone genérico.'
+                    : ''}
                 </span>
               </div>
             </div>
