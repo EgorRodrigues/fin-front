@@ -24,6 +24,9 @@ import type {
   CategoryRequest,
 } from '@/types/api';
 import { formatCurrency } from '@/lib/utils';
+import { isCategoryIconKey } from '@/lib/category-icons';
+import { CategoryIcon } from '@/components/ui/category-icon';
+import Link from 'next/link';
 import { Tags, Wallet, Pencil, Plus, Search, Trash2, UsersRound, X } from 'lucide-react';
 
 type ActiveTab = 'accounts' | 'categories' | 'business-partners';
@@ -382,7 +385,9 @@ export function ManagementPage() {
                     <tr key={category.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <span className="h-3 w-3 shrink-0 rounded-full border border-black/5" style={{ backgroundColor: data.colorHex || '#287c68' }} />
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#f0f4f1]" style={{ color: data.colorHex || '#287c68' }}>
+                            <CategoryIcon iconKey={data.iconKey} />
+                          </span>
                           <span className="font-medium text-[#37453d]">{data.name}</span>
                         </div>
                       </td>
@@ -711,10 +716,24 @@ function ManagementFormModal({
             </div>
           )}
           {isCategory && (
-            <label className={labelClassName}>
-              Identificador do ícone (opcional)
-              <input className={inputClassName} value={iconKey} onChange={(event) => setIconKey(event.target.value)} maxLength={80} />
-            </label>
+            <div>
+              <label className={labelClassName}>
+                Identificador do ícone (opcional)
+                <input className={inputClassName} value={iconKey} onChange={(event) => setIconKey(event.target.value)} maxLength={80} />
+              </label>
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-[#7c8781]">
+                <span className="grid h-7 w-7 place-items-center rounded-md bg-[#f0f4f1] text-[#287c68]">
+                  <CategoryIcon iconKey={iconKey} size={15} />
+                </span>
+                <span>
+                  Prévia do ícone. Consulte o{' '}
+                  <Link href="/documentacao/icones" target="_blank" className="font-medium text-[#287c68] underline underline-offset-2">
+                    catálogo de ícones
+                  </Link>
+                  .{iconKey.trim() && !isCategoryIconKey(iconKey) ? ' Chave não encontrada; será exibido o ícone genérico.' : ''}
+                </span>
+              </div>
+            </div>
           )}
 
           {errorMessage && (

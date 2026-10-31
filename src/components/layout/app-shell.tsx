@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Menu,
   Settings2,
+  Shapes,
   Wallet,
   X,
   type LucideIcon,
@@ -21,6 +22,7 @@ const primaryLinks = [
   { label: 'Visão geral', href: '/', icon: LayoutDashboard },
   { label: 'Transações', href: '/#transactions', icon: ArrowLeftRight },
   { label: 'Cadastros', href: '/cadastros', icon: Settings2 },
+  { label: 'Catálogo de ícones', href: '/documentacao/icones', icon: Shapes },
 ] satisfies { label: string; href: string; icon: LucideIcon }[];
 
 const accountLinks: { key: TransactionViewKey; icon: LucideIcon }[] = [
@@ -36,7 +38,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeView = accountLinks
     .map(({ key }) => transactionViews[key])
     .find((view) => view.href === pathname);
-  const pageTitle = activeView?.title ?? (pathname === '/' ? 'Visão geral' : pathname === '/cadastros' ? 'Cadastros' : 'Financy');
+  const pageTitle = activeView?.title ?? (
+    pathname === '/'
+      ? 'Visão geral'
+      : pathname === '/cadastros'
+        ? 'Cadastros'
+        : pathname === '/documentacao/icones'
+          ? 'Catálogo de ícones'
+          : 'Financy'
+  );
 
   function closeMenu() {
     setMobileNavOpen(false);
