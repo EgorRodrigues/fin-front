@@ -60,6 +60,7 @@ export function TransactionModal({
 }: TransactionModalProps) {
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [merchantOrSource, setMerchantOrSource] = useState(transaction?.merchantOrSource ?? '');
+  const [businessPartnerId, setBusinessPartnerId] = useState(transaction?.businessPartnerId ?? '');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
   const [accountId, setAccountId] = useState(transaction?.accountId ?? accounts[0]?.id ?? '');
   const [transactionType, setTransactionType] = useState<TransactionRequest['transactionType']>(transaction?.transactionType ?? 'PIX');
@@ -88,6 +89,10 @@ export function TransactionModal({
   const hasSavedBusinessPartner = availableBusinessPartners.some(
     (partner) => partner.businessPartnerData.name === merchantOrSource,
   );
+  const legacyBusinessPartnerValue = transaction?.merchantOrSource && !transaction.businessPartnerId &&
+    !hasSavedBusinessPartner
+    ? `legacy:${transaction.merchantOrSource}`
+    : '';
   const amountNumber = Number(amount);
   const interestNumber = Number(interest);
   const fineNumber = Number(fine);
@@ -165,6 +170,7 @@ export function TransactionModal({
       transactionType,
       accountId,
       merchantOrSource: merchantOrSource.trim() || null,
+      businessPartnerId: businessPartnerId || null,
       description: description.trim(),
       dueDate: dueDate || null,
       clearingDate: isPayment ? clearingDate : transaction?.clearingDate ?? null,
@@ -246,17 +252,28 @@ export function TransactionModal({
                   {nature === 'INFLOW' ? 'Cliente / origem' : 'Fornecedor / favorecido'}
                   <select
                     className={fieldClassName}
-                    value={merchantOrSource}
-                    onChange={(event) => setMerchantOrSource(event.target.value)}
+                    value={businessPartnerId || legacyBusinessPartnerValue}
+                    onChange={(event) => {
+                      const selectedPartner = availableBusinessPartners.find(
+                        (partner) => partner.id === event.target.value,
+                      );
+                      setBusinessPartnerId(selectedPartner?.id ?? '');
+                      setMerchantOrSource(
+                        selectedPartner?.businessPartnerData.name ??
+                          (event.target.value.startsWith('legacy:')
+                            ? event.target.value.slice('legacy:'.length)
+                            : ''),
+                      );
+                    }}
                   >
                     <option value="">Não informado</option>
-                    {transaction?.merchantOrSource && !hasSavedBusinessPartner && (
-                      <option value={transaction.merchantOrSource}>
+                    {legacyBusinessPartnerValue && transaction?.merchantOrSource && (
+                      <option value={legacyBusinessPartnerValue}>
                         {transaction.merchantOrSource} (cadastro antigo)
                       </option>
                     )}
                     {availableBusinessPartners.map((partner) => (
-                      <option key={partner.id} value={partner.businessPartnerData.name}>
+                      <option key={partner.id} value={partner.id}>
                         {partner.businessPartnerData.name}
                       </option>
                     ))}

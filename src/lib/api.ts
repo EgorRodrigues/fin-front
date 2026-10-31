@@ -138,6 +138,7 @@ function normalizeTransaction(
     date: data.transactionDate,
     status: statuses[transaction.status],
     accountId: data.accountId,
+    businessPartnerId: data.businessPartnerId ?? null,
     categoryId: data.categoryId ?? null,
     transactionType: data.transactionType,
     merchantOrSource: data.merchantOrSource ?? null,

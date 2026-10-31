@@ -10,6 +10,7 @@ export interface ApiTransactionData {
   transactionType: ApiTransactionType;
   accountId: string;
   merchantOrSource?: string | null;
+  businessPartnerId?: string | null;
   description?: string | null;
   dueDate?: string | null;
   clearingDate?: string | null;
@@ -88,6 +89,7 @@ export interface TransactionRequest {
   transactionType: ApiTransactionType;
   accountId: string;
   merchantOrSource: string | null;
+  businessPartnerId: string | null;
   description: string;
   dueDate: string | null;
   clearingDate: string | null;

@@ -1475,6 +1475,18 @@
             ],
             "title": "Merchantorsource"
           },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
           "description": {
             "anyOf": [
               {
@@ -1787,6 +1799,18 @@
             ],
             "title": "Merchantorsource"
           },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
           "description": {
             "anyOf": [
               {
@@ -1993,6 +2017,18 @@
               }
             ],
             "title": "Merchantorsource"
+          },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
           },
           "description": {
             "anyOf": [

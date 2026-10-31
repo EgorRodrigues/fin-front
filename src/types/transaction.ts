@@ -11,6 +11,7 @@ export interface Transaction {
   date: string;
   status: 'pending' | 'paid' | 'overdue' | 'refunded' | 'failed';
   accountId: string;
+  businessPartnerId: string | null;
   categoryId: string | null;
   transactionType: ApiTransactionType;
   merchantOrSource: string | null;
