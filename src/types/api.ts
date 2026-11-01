@@ -30,7 +30,73 @@ export interface ApiTransaction {
   id: string;
   status: ApiTransactionStatus;
   createdAt: string;
+  recurringRuleId: string | null;
+  recurrenceCycle: string | null;
+  isEstimated: boolean;
   transactionData: ApiTransactionData;
+}
+
+export interface ApiRecurringTransactionEstimate {
+  id: string;
+  effectiveCycle: string;
+  estimatedAmount: string;
+  createdAt: string;
+}
+
+export interface ApiRecurringTransactionData {
+  description: string;
+  accountId: string;
+  categoryId: string | null;
+  businessPartnerId: string | null;
+  firstCycle: string;
+  endCycle: string | null;
+  dueDay: number;
+  estimates: ApiRecurringTransactionEstimate[];
+}
+
+export interface ApiRecurringTransaction {
+  id: string;
+  isActive: boolean;
+  createdAt: string;
+  recurringTransactionData: ApiRecurringTransactionData;
+}
+
+export interface ApiRecurringTransactionRuleRequest {
+  description: string;
+  accountId: string;
+  categoryId: string | null;
+  businessPartnerId: string | null;
+  firstCycle: string;
+  endCycle: string | null;
+  dueDay: number;
+}
+
+export interface ApiRecurringTransactionCreateRequest extends ApiRecurringTransactionRuleRequest {
+  estimatedAmount: string;
+}
+
+export interface ApiRecurringTransactionEstimateRequest {
+  effectiveCycle: string;
+  estimatedAmount: string;
+}
+
+export interface ApiRecurringTransactionProjection {
+  ruleId: string;
+  recurrenceCycle: string;
+  dueDate: string;
+  description: string;
+  accountId: string;
+  categoryId: string | null;
+  businessPartnerId: string | null;
+  amount: string;
+  isEstimated: boolean;
+  status: ApiTransactionStatus;
+  transactionId: string | null;
+}
+
+export interface ApiRecurringTransactionProcessRequest {
+  startDate: string;
+  endDate: string;
 }
 
 export interface ApiTransactionPage {

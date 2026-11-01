@@ -10,6 +10,7 @@ import {
   Check,
   LayoutDashboard,
   Menu,
+  Repeat2,
   Settings2,
   Shapes,
   Wallet,
@@ -21,6 +22,7 @@ import { transactionViews, type TransactionViewKey } from '@/lib/transaction-vie
 const primaryLinks = [
   { label: 'Visão geral', href: '/', icon: LayoutDashboard },
   { label: 'Transações', href: '/#transactions', icon: ArrowLeftRight },
+  { label: 'Recorrências', href: '/recorrencias', icon: Repeat2 },
   { label: 'Cadastros', href: '/cadastros', icon: Settings2 },
   { label: 'Catálogo de ícones', href: '/documentacao/icones', icon: Shapes },
 ] satisfies { label: string; href: string; icon: LucideIcon }[];
@@ -43,6 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? 'Visão geral'
       : pathname === '/cadastros'
         ? 'Cadastros'
+        : pathname === '/recorrencias'
+          ? 'Recorrências'
         : pathname === '/documentacao/icones'
           ? 'Catálogo de ícones'
           : 'Financy'

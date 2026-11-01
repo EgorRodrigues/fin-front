@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { createTransaction, deleteTransaction, fetchTransactionOptions, fetchTransactions, patchTransaction, replaceTransaction } from '@/lib/api';
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { actualizeTransaction, createTransaction, deleteTransaction, fetchRecurringProjections, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactions, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
 import type { TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
+import { getCurrentMonthDueRange, getEarliestRecurringProcessDate, getRecurringForecastRange, recurringProjectionQueryKey, toLocalDateString } from '@/lib/recurring';
 import { TransactionModal } from './transaction-modal';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { UndoTransactionDialog } from './undo-transaction-dialog';
@@ -34,6 +35,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [batchStartDate, setBatchStartDate] = useState(() => getCurrentMonthDueRange().startDate);
+  const [batchEndDate, setBatchEndDate] = useState(() => getCurrentMonthDueRange().endDate);
+  const [isBatchConfirmOpen, setIsBatchConfirmOpen] = useState(false);
+  const [isProcessingBatch, setIsProcessingBatch] = useState(false);
+  const [batchError, setBatchError] = useState('');
+  const [actualizingTransaction, setActualizingTransaction] = useState<Transaction | null>(null);
+  const [actualizationError, setActualizationError] = useState('');
+  const [isActualizing, setIsActualizing] = useState(false);
   const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['transactions'],
@@ -48,9 +57,18 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryKey: ['transaction-options'],
     queryFn: fetchTransactionOptions,
   });
+  const forecastRange = getRecurringForecastRange();
+  const earliestBatchDate = getEarliestRecurringProcessDate();
+  const projectionsQuery = useQuery({
+    queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
+    queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
+    enabled: viewKey === 'payables',
+  });
 
   const transactions = getTransactionsForView(data?.transactions ?? [], view);
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+  const virtualProjections = (projectionsQuery.data ?? []).filter((projection) => projection.transactionId === null);
+  const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
   const searchValue = search.trim().toLocaleLowerCase('pt-BR');
   const matchingTransactions = transactions.filter((transaction) =>
     `${transaction.description} ${transaction.category}`.toLocaleLowerCase('pt-BR').includes(searchValue),
@@ -99,6 +117,45 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     }
   }
 
+  async function processBatch() {
+    const today = toLocalDateString(new Date());
+    const cappedEndDate = batchEndDate > today ? today : batchEndDate;
+    if (batchStartDate > cappedEndDate || isProcessingBatch) return;
+
+    setIsProcessingBatch(true);
+    setBatchError('');
+    try {
+      await processRecurringTransactions({ startDate: batchStartDate, endDate: cappedEndDate });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['recurring-projections'] }),
+      ]);
+      setIsBatchConfirmOpen(false);
+    } catch (error) {
+      setBatchError(error instanceof Error ? error.message : 'Não foi possível gerar as contas vencidas.');
+    } finally {
+      setIsProcessingBatch(false);
+    }
+  }
+
+  async function actualizeEstimatedTransaction(amount: string) {
+    if (!actualizingTransaction || isActualizing) return;
+    setIsActualizing(true);
+    setActualizationError('');
+    try {
+      await actualizeTransaction(actualizingTransaction.id, amount);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['recurring-projections'] }),
+      ]);
+      setActualizingTransaction(null);
+    } catch (error) {
+      setActualizationError(error instanceof Error ? error.message : 'Não foi possível registrar o valor real.');
+    } finally {
+      setIsActualizing(false);
+    }
+  }
+
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-8">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -127,6 +184,73 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           )}
         </div>
       </div>
+
+      {viewKey === 'payables' && (
+        <section aria-label="Previsões recorrentes" className="mb-5 overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf0ee] px-5 py-4 sm:px-6">
+            <div>
+              <h2 className="text-sm font-semibold text-[#26342e]">Previsões recorrentes</h2>
+              <p className="mt-1 text-[11px] text-[#89938d]">Estimativas virtuais, separadas das contas pendentes registradas.</p>
+            </div>
+            <div className="flex items-center gap-2 rounded-md bg-[#fbf4e8] px-3 py-2 text-xs font-semibold text-[#aa7932]">
+              <CalendarDays size={14} /> {formatCurrency(virtualForecastTotal)} previsto
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3 border-b border-[#edf0ee] bg-[#fafbfa] px-5 py-4 sm:px-6">
+            <label className="block text-[10px] font-medium text-[#56635b]">
+              De
+              <input type="date" min={earliestBatchDate} max={toLocalDateString(new Date())} value={batchStartDate} onChange={(event) => setBatchStartDate(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a]" />
+            </label>
+            <label className="block text-[10px] font-medium text-[#56635b]">
+              Até
+              <input type="date" max={toLocalDateString(new Date())} value={batchEndDate} onChange={(event) => setBatchEndDate(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a]" />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setBatchError('');
+                setIsBatchConfirmOpen(true);
+              }}
+              disabled={!batchStartDate || !batchEndDate || batchStartDate > batchEndDate || batchEndDate > toLocalDateString(new Date())}
+              className="h-9 rounded-md bg-[#287c68] px-3 text-xs font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Gerar contas vencidas
+            </button>
+            <p className="basis-full text-[10px] text-[#89938d]">
+              A geração inclui todas as regras ativas com vencimento nesse intervalo.
+            </p>
+          </div>
+
+          {projectionsQuery.error ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-[#9d5143] sm:px-6">
+              <span>Não foi possível carregar as previsões recorrentes.</span>
+              <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void projectionsQuery.refetch()}>Tentar novamente</button>
+            </div>
+          ) : projectionsQuery.isLoading ? (
+            <div className="space-y-3 p-5">
+              {[0, 1, 2].map((item) => <div key={item} className="h-11 animate-pulse rounded bg-[#f4f6f5]" />)}
+            </div>
+          ) : virtualProjections.length === 0 ? (
+            <p className="px-5 py-7 text-center text-xs text-[#929b96]">Nenhuma ocorrência virtual prevista nos próximos seis meses.</p>
+          ) : (
+            <div className="divide-y divide-[#f0f2f1]">
+              {virtualProjections.map((projection) => (
+                <article key={`${projection.ruleId}-${projection.recurrenceCycle}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
+                  <div>
+                    <p className="text-xs font-medium text-[#37453d]">{projection.description}</p>
+                    <p className="mt-1 text-[11px] text-[#89938d]">Vencimento {formatDate(projection.dueDate)}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Prevista</span>
+                    <span className="text-xs font-semibold text-[#34423a]">{formatCurrency(Number(projection.amount))}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="mb-4 flex h-9 max-w-[360px] items-center gap-2 rounded-md border border-[#e7ebe8] bg-white px-3 text-[#99a29d]">
         <Search size={15} />
@@ -172,22 +296,36 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                   const isIncome = transaction.type === 'income';
                   return (
                     <tr key={transaction.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
-                      <td className="px-6 py-3.5"><div className="flex items-center gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}>{isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="max-w-[220px] truncate font-medium text-[#37453d]">{transaction.description}</span></div></td>
+                      <td className="px-6 py-3.5"><div className="flex items-center gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}>{isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="max-w-[220px] truncate font-medium text-[#37453d]">{transaction.description}</span>{transaction.isEstimated && <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Estimativa</span>}</div></td>
                       <td className="px-4 py-3.5 text-[#77817b]">{transaction.category}</td>
                       <td className="px-4 py-3.5 text-[#77817b]">{formatDate(transaction.date)}</td>
                       <td className={`px-4 py-3.5 text-right font-semibold ${isIncome ? 'text-[#287c68]' : 'text-[#4b554f]'}`}>{isIncome ? '+' : '-'}{formatCurrency(transaction.amount)}</td>
                       <td className="px-4 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
                       <td className="px-6 py-3.5">
                         <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setModal({ mode: 'edit', transaction })}
-                            aria-label={`Editar ${transaction.description}`}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#dfe5e1] px-2.5 text-[11px] font-medium text-[#56635b] hover:bg-[#f5f7f6]"
-                          >
-                            <Pencil size={13} /> Editar
-                          </button>
-                          {transaction.status === 'pending' && (
+                          {!transaction.isEstimated && (
+                            <button
+                              type="button"
+                              onClick={() => setModal({ mode: 'edit', transaction })}
+                              aria-label={`Editar ${transaction.description}`}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#dfe5e1] px-2.5 text-[11px] font-medium text-[#56635b] hover:bg-[#f5f7f6]"
+                            >
+                              <Pencil size={13} /> Editar
+                            </button>
+                          )}
+                          {transaction.isEstimated && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActualizationError('');
+                                setActualizingTransaction(transaction);
+                              }}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#fbf4e8] px-2.5 text-[11px] font-semibold text-[#aa7932] hover:bg-[#f5ead6]"
+                            >
+                              Informar valor real
+                            </button>
+                          )}
+                          {transaction.status === 'pending' && !transaction.isEstimated && (
                             <button
                               type="button"
                               onClick={() => setModal({ mode: 'pay', transaction })}
@@ -268,6 +406,112 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           onConfirm={() => void removeTransaction()}
         />
       )}
+      {isBatchConfirmOpen && (
+        <BatchMaterializationDialog
+          startDate={batchStartDate}
+          endDate={batchEndDate}
+          isSubmitting={isProcessingBatch}
+          errorMessage={batchError}
+          onClose={() => {
+            if (!isProcessingBatch) setIsBatchConfirmOpen(false);
+          }}
+          onConfirm={() => void processBatch()}
+        />
+      )}
+      {actualizingTransaction && (
+        <ActualizeEstimatedDialog
+          transaction={actualizingTransaction}
+          isSubmitting={isActualizing}
+          errorMessage={actualizationError}
+          onClose={() => {
+            if (!isActualizing) setActualizingTransaction(null);
+          }}
+          onConfirm={(amount) => void actualizeEstimatedTransaction(amount)}
+        />
+      )}
     </main>
+  );
+}
+
+function BatchMaterializationDialog({
+  startDate,
+  endDate,
+  isSubmitting,
+  errorMessage,
+  onClose,
+  onConfirm,
+}: {
+  startDate: string;
+  endDate: string;
+  isSubmitting: boolean;
+  errorMessage: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <header className="border-b border-[#edf0ee] px-5 py-4">
+          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar contas recorrentes vencidas</h2>
+        </header>
+        <div className="space-y-5 px-5 py-5">
+          <p className="text-sm leading-relaxed text-[#56635b]">
+            Esta ação processará <strong>todas as regras recorrentes ativas</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Ciclos já gerados não serão duplicados.
+          </p>
+          {errorMessage && <p role="alert" className="text-xs text-[#b45f50]">{errorMessage}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="h-9 rounded-md border border-[#dfe5e1] px-3 text-xs font-medium text-[#56635b] hover:bg-[#f5f7f6]">Cancelar</button>
+            <button type="button" onClick={onConfirm} disabled={isSubmitting} className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60">
+              {isSubmitting ? 'Gerando...' : 'Confirmar geração'}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ActualizeEstimatedDialog({
+  transaction,
+  isSubmitting,
+  errorMessage,
+  onClose,
+  onConfirm,
+}: {
+  transaction: Transaction;
+  isSubmitting: boolean;
+  errorMessage: string;
+  onClose: () => void;
+  onConfirm: (amount: string) => void;
+}) {
+  const [amount, setAmount] = useState(transaction.amount.toFixed(2));
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
+      <section role="dialog" aria-modal="true" aria-labelledby="actualize-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <header className="border-b border-[#edf0ee] px-5 py-4">
+          <h2 id="actualize-dialog-title" className="text-base font-semibold text-[#26342e]">Informar valor real</h2>
+        </header>
+        <form
+          className="space-y-5 px-5 py-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onConfirm(amount);
+          }}
+        >
+          <p className="text-sm text-[#56635b]">{transaction.description}. Após confirmar, a conta continuará pendente para pagamento.</p>
+          <label className="block text-xs font-medium text-[#56635b]">
+            Valor real
+            <input required type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a] outline-none focus:border-[#287c68] focus:ring-2 focus:ring-[#287c68]/10" />
+          </label>
+          {errorMessage && <p role="alert" className="text-xs text-[#b45f50]">{errorMessage}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="h-9 rounded-md border border-[#dfe5e1] px-3 text-xs font-medium text-[#56635b] hover:bg-[#f5f7f6]">Cancelar</button>
+            <button type="submit" disabled={isSubmitting} className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60">
+              {isSubmitting ? 'Salvando...' : 'Confirmar valor'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }

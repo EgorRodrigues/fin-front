@@ -56,15 +56,15 @@ The frontend SHALL present recurring projections in the dashboard and payable ac
 - **THEN** the frontend displays an explicit forecast error and allows retry without reporting an empty successful forecast
 
 ### Requirement: Explicit materialization and actualization
-The frontend SHALL expose explicit actions to materialize due recurring cycles and to record the real amount of a generated estimated transaction.
+The frontend SHALL expose an explicit batch action to materialize all active recurring cycles due within a selected date range and to record the real amount of a generated estimated transaction.
 
-#### Scenario: Materialize a due forecast
-- **WHEN** the user requests generation for a due occurrence
-- **THEN** the frontend processes only the selected due-date cycle and refreshes forecasts and transactions
+#### Scenario: Materialize due forecasts in a selected period
+- **WHEN** the user confirms batch generation for a date range ending no later than today
+- **THEN** the frontend processes all active recurring cycles due within that range, clearly identifies the operation as applying to all matching rules, and refreshes forecasts and transactions
 
-#### Scenario: Do not materialize a future forecast
-- **WHEN** an occurrence's due date is after the current date
-- **THEN** the frontend does not offer an action to generate that occurrence as a transaction
+#### Scenario: Exclude future forecasts from batch materialization
+- **WHEN** the selected date range includes dates after today
+- **THEN** the frontend limits the process request to today and does not offer an action to materialize a future occurrence
 
 #### Scenario: Record the real amount for an estimated transaction
 - **WHEN** the user submits the real amount for a persisted estimated transaction

@@ -24,6 +24,9 @@ export interface Transaction {
   installmentId: string | null;
   isRefund: boolean;
   originalTransactionId: string | null;
+  recurringRuleId: string | null;
+  recurrenceCycle: string | null;
+  isEstimated: boolean;
   dueDate?: string;
 }
 

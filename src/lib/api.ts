@@ -2,6 +2,13 @@ import type {
   ApiAccount,
   ApiBusinessPartner,
   ApiCategory,
+  ApiRecurringTransaction,
+  ApiRecurringTransactionCreateRequest,
+  ApiRecurringTransactionEstimate,
+  ApiRecurringTransactionEstimateRequest,
+  ApiRecurringTransactionProcessRequest,
+  ApiRecurringTransactionProjection,
+  ApiRecurringTransactionRuleRequest,
   ApiTransaction,
   ApiTransactionPage,
   AccountRequest,
@@ -151,6 +158,9 @@ function normalizeTransaction(
     installmentId: data.installmentId ?? null,
     isRefund: data.isRefund ?? false,
     originalTransactionId: data.originalTransactionId ?? null,
+    recurringRuleId: transaction.recurringRuleId,
+    recurrenceCycle: transaction.recurrenceCycle,
+    isEstimated: transaction.isEstimated,
     ...(data.dueDate ? { dueDate: data.dueDate } : {}),
   };
 }
@@ -218,6 +228,68 @@ export function patchTransaction(id: string, payload: TransactionPatchRequest): 
 
 export function deleteTransaction(id: string): Promise<void> {
   return fetchAPI<void>(`/transactions/${id}`, { method: 'DELETE' });
+}
+
+export function actualizeTransaction(id: string, amount: string): Promise<ApiTransaction> {
+  return fetchAPI<ApiTransaction>(`/transactions/${id}/actualize`, {
+    method: 'POST',
+    body: JSON.stringify({ amount }),
+  });
+}
+
+export function fetchRecurringTransactions(activeOnly = false): Promise<ApiRecurringTransaction[]> {
+  const query = activeOnly ? '?activeOnly=true' : '';
+  return fetchAPI<ApiRecurringTransaction[]>(`/recurring-transactions${query}`);
+}
+
+export function createRecurringTransaction(
+  payload: ApiRecurringTransactionCreateRequest,
+): Promise<ApiRecurringTransaction> {
+  return fetchAPI<ApiRecurringTransaction>('/recurring-transactions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function replaceRecurringTransaction(
+  id: string,
+  payload: ApiRecurringTransactionRuleRequest,
+): Promise<ApiRecurringTransaction> {
+  return fetchAPI<ApiRecurringTransaction>(`/recurring-transactions/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deactivateRecurringTransaction(id: string): Promise<void> {
+  return fetchAPI<void>(`/recurring-transactions/${id}`, { method: 'DELETE' });
+}
+
+export function updateRecurringTransactionEstimate(
+  id: string,
+  payload: ApiRecurringTransactionEstimateRequest,
+): Promise<ApiRecurringTransactionEstimate> {
+  return fetchAPI<ApiRecurringTransactionEstimate>(`/recurring-transactions/${id}/estimates`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchRecurringProjections(
+  startDate: string,
+  endDate: string,
+): Promise<ApiRecurringTransactionProjection[]> {
+  const query = new URLSearchParams({ startDate, endDate });
+  return fetchAPI<ApiRecurringTransactionProjection[]>(`/recurring-transactions/projections?${query}`);
+}
+
+export function processRecurringTransactions(
+  payload: ApiRecurringTransactionProcessRequest,
+): Promise<ApiRecurringTransactionProjection[]> {
+  return fetchAPI<ApiRecurringTransactionProjection[]>('/recurring-transactions/process', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export { Transaction, TransactionListResponse };

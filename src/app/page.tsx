@@ -3,10 +3,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { fetchTransactions } from '@/lib/api';
+import { fetchRecurringProjections, fetchTransactions } from '@/lib/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews } from '@/lib/transaction-views';
+import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -83,8 +84,13 @@ export default function HomePage() {
     queryKey: ['transactions'],
     queryFn: fetchTransactions,
   });
+  const forecastRange = getRecurringForecastRange();
+  const recurringProjectionsQuery = useQuery({
+    queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
+    queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
+  });
 
-  const transactions = data?.transactions || [];
+  const transactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
   const totalIncome = transactions.filter((transaction) => transaction.type === 'income')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense')
@@ -109,6 +115,32 @@ export default function HomePage() {
       };
     });
   }, [transactions]);
+  const recurringForecastData = useMemo(() => {
+    const start = new Date(`${forecastRange.startDate}T00:00:00`);
+    return Array.from({ length: 6 }, (_, index) => {
+      const monthDate = new Date(start.getFullYear(), start.getMonth() + index, 1);
+      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
+      const recordedExpenses = transactions
+        .filter((transaction) => {
+          const date = new Date(`${transaction.date.slice(0, 10)}T00:00:00`);
+          return transaction.type === 'expense'
+            && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
+        })
+        .reduce((sum, transaction) => sum + transaction.amount, 0);
+      const estimatedExpenses = (recurringProjectionsQuery.data ?? [])
+        .filter((projection) => {
+          const date = new Date(`${projection.dueDate}T00:00:00`);
+          return projection.transactionId === null
+            && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
+        })
+        .reduce((sum, projection) => sum + Number(projection.amount), 0);
+      return {
+        month: new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(monthDate).replace('.', ''),
+        Registradas: recordedExpenses,
+        Estimadas: estimatedExpenses,
+      };
+    });
+  }, [forecastRange.startDate, recurringProjectionsQuery.data, transactions]);
 
   const expenseCategories = useMemo(() => {
     const totals = new Map<string, number>();
@@ -174,6 +206,43 @@ export default function HomePage() {
                 </Link>
               );
             })}
+          </section>
+
+          <section aria-label="Previsão de despesas recorrentes" className="mt-5 rounded-lg border border-[#e6e9e7] bg-white p-5 shadow-[0_2px_8px_rgba(26,43,37,0.03)] sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#26342e]">Previsão de despesas</h2>
+                <p className="mt-1 text-xs text-[#89938d]">Despesas registradas e estimativas recorrentes nos próximos seis meses.</p>
+              </div>
+              <div className="flex items-center gap-4 pt-1 text-[11px] text-[#758078]">
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#aebbb3]" />Registradas</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#e7a64a]" />Estimadas</span>
+              </div>
+            </div>
+            {recurringProjectionsQuery.error ? (
+              <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-xs text-[#9d5143]">
+                <span>Não foi possível carregar as previsões recorrentes.</span>
+                <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void recurringProjectionsQuery.refetch()}>
+                  Tentar novamente
+                </button>
+              </div>
+            ) : recurringProjectionsQuery.isLoading ? (
+              <div className="mt-5 h-[220px] animate-pulse rounded-md bg-[#f4f6f5]" />
+            ) : (
+              <div className="mt-5 h-[220px] w-full" aria-label="Gráfico de despesas registradas e estimadas por mês">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={recurringForecastData} margin={{ top: 10, right: 4, left: -15, bottom: 0 }} barGap={5}>
+                    <CartesianGrid vertical={false} stroke="#edf0ee" strokeDasharray="3 3" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#929b96', fontSize: 11 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#929b96', fontSize: 10 }} tickFormatter={(value: number) => value >= 1000 ? `${value / 1000}k` : `${value}`} />
+                    <Tooltip cursor={{ fill: '#f6f8f6' }} contentStyle={{ border: '1px solid #e6e9e7', borderRadius: 7, fontSize: 12 }} formatter={(value) => formatCurrency(Number(value))} />
+                    <Bar dataKey="Registradas" fill="#aebbb3" radius={[3, 3, 0, 0]} maxBarSize={24} />
+                    <Bar dataKey="Estimadas" fill="#e7a64a" radius={[3, 3, 0, 0]} maxBarSize={24} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <p className="mt-2 text-[10px] text-[#929b96]">Estimativas virtuais não alteram o saldo nem os totais de transações registradas.</p>
           </section>
 
           <section id="reports" className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
