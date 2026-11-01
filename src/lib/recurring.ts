@@ -15,15 +15,13 @@ export function toLocalDateString(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-export function getCurrentMonthDueRange(anchor = new Date()) {
+export function getNext30DaysMaterializationRange(anchor = new Date()) {
+  const start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 30);
   return {
-    startDate: toLocalDateString(new Date(anchor.getFullYear(), anchor.getMonth(), 1)),
-    endDate: toLocalDateString(anchor),
+    startDate: toLocalDateString(start),
+    endDate: toLocalDateString(end),
   };
-}
-
-export function getEarliestRecurringProcessDate(anchor = new Date()) {
-  return toLocalDateString(new Date(anchor.getFullYear(), anchor.getMonth() - 119, 1));
 }
 
 export function recurringProjectionQueryKey(startDate: string, endDate: string) {

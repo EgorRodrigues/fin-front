@@ -13,7 +13,7 @@
 ## 3. Forecast integration
 
 - [x] 3.1 Add a labeled forecast view to the dashboard for the current and upcoming six-month horizon while keeping forecast amounts separate from recorded transaction totals; verify linked transactions are not counted twice.
-- [x] 3.2 Add upcoming virtual occurrences to the payable view as a distinct forecast section and an explicitly labeled, confirmed batch action for all active rules in the selected date range capped at today; verify linked transactions are not duplicated and future dates cannot be processed.
+- [x] 3.2 Add upcoming virtual occurrences to the payable view as a distinct forecast section and an explicitly labeled, confirmed batch action with date selectors bounded from today through the next 30 days for all active rules; verify linked transactions are not duplicated, the selected interval is applied, and later cycles stay projected.
 - [x] 3.3 Add an estimated indicator and real-amount actualization action for persisted estimated payables; verify success refreshes transactions and forecasts and failures remain visible.
 
 ## 4. Integration verification

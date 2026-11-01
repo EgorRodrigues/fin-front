@@ -56,15 +56,19 @@ The frontend SHALL present recurring projections in the dashboard and payable ac
 - **THEN** the frontend displays an explicit forecast error and allows retry without reporting an empty successful forecast
 
 ### Requirement: Explicit materialization and actualization
-The frontend SHALL expose an explicit batch action to materialize all active recurring cycles due within a selected date range and to record the real amount of a generated estimated transaction.
+The frontend SHALL expose an explicit batch action to materialize all active recurring cycles due today or within the next 30 days and to record the real amount of a generated estimated transaction.
 
-#### Scenario: Materialize due forecasts in a selected period
-- **WHEN** the user confirms batch generation for a date range ending no later than today
+#### Scenario: Select a materialization date range within 30 days
+- **WHEN** the user chooses a start and end date for batch generation
+- **THEN** the frontend allows dates from today through 30 days ahead, defaults to that full range, and prevents selecting a reversed or out-of-range interval
+
+#### Scenario: Materialize forecasts in the selected range
+- **WHEN** the user confirms batch generation for the selected date range
 - **THEN** the frontend processes all active recurring cycles due within that range, clearly identifies the operation as applying to all matching rules, and refreshes forecasts and transactions
 
-#### Scenario: Exclude future forecasts from batch materialization
-- **WHEN** the selected date range includes dates after today
-- **THEN** the frontend limits the process request to today and does not offer an action to materialize a future occurrence
+#### Scenario: Keep forecasts beyond 30 days virtual
+- **WHEN** an occurrence's due date is more than 30 days in the future
+- **THEN** the frontend leaves it as a projection and does not materialize it in the batch action
 
 #### Scenario: Record the real amount for an estimated transaction
 - **WHEN** the user submits the real amount for a persisted estimated transaction

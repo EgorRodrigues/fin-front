@@ -29,15 +29,15 @@ See `proposal.md` for motivation and `specs/recurring-expenses/spec.md` for obse
 
 5. **Keep dashboard forecasts separate from recorded totals.** Continue deriving existing balance and recorded transaction cards from persisted transactions. Add forecast values as a separate monthly series/section, combining persisted amounts with only virtual recurring projections where appropriate; a linked projection is not added again. Use the existing six-month chart horizon as the reference for upcoming months, clearly labeling forecast values.
 
-6. **Expose materialization as an explicit batch action.** The existing process endpoint accepts a date range and processes every matching cycle for all active rules; it cannot target one rule or occurrence. Provide a clearly labeled action for the currently selected date range, explain that all matching active rules are included, and cap the request's end date at today. Require confirmation before processing and refresh transactions and projections afterward. Do not present a per-occurrence generation action.
+6. **Expose materialization as an explicit batch action with a bounded date selector.** The existing process endpoint accepts a date range and processes every matching cycle for all active rules; it cannot target one rule or occurrence. Default the date selectors to today through 30 days from today, allow users to choose a shorter range within those bounds, explain that all matching active rules are included, and require confirmation. Backend validation enforces the same 30-day maximum. Refresh transactions and projections afterward, and leave later cycles virtual.
 
 7. **Actualize estimated transactions before ordinary payment.** For persisted transactions marked estimated, provide an explicit real-amount action that calls the actualization endpoint. Refresh transactions and projections after success; do not silently treat an edited estimated value as actual.
 
 ## Risks / Trade-offs
 
 - [Dashboard aggregates and transaction-backed projections can overlap] → Add only projections without a linked transaction to virtual forecast totals and test mixed virtual/materialized cycles.
-- [Batch processing may materialize cycles for several rules] → State the selected date range and all-rules scope before confirmation; process only the explicitly selected range capped at today.
-- [The backend may reject materialization for a cycle that is not yet due] → Cap the process request's end date at the current date and surface API errors.
+- [Batch processing may materialize cycles for several rules] → State the next-30-days range and all-rules scope before confirmation.
+- [A client may try to materialize beyond the intended horizon] → Enforce the 30-day maximum in the backend and surface API errors.
 - [Projection data can become stale after estimate or rule edits] → Invalidate rule and projection queries after every relevant mutation.
 - [A rule API failure could otherwise look like an empty state] → Use explicit loading, error, retry, and empty states for recurring data.
 - [Existing payable totals have established meaning] → Keep forecast sums separate and label both recorded and forecast values.

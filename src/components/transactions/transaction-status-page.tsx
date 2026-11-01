@@ -8,7 +8,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
 import type { TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
-import { getCurrentMonthDueRange, getEarliestRecurringProcessDate, getRecurringForecastRange, recurringProjectionQueryKey, toLocalDateString } from '@/lib/recurring';
+import { getNext30DaysMaterializationRange, getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import { TransactionModal } from './transaction-modal';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { UndoTransactionDialog } from './undo-transaction-dialog';
@@ -35,9 +35,8 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const [batchStartDate, setBatchStartDate] = useState(() => getCurrentMonthDueRange().startDate);
-  const [batchEndDate, setBatchEndDate] = useState(() => getCurrentMonthDueRange().endDate);
-  const [isBatchConfirmOpen, setIsBatchConfirmOpen] = useState(false);
+  const [batchSelectionRange, setBatchSelectionRange] = useState(() => getNext30DaysMaterializationRange());
+  const [batchRange, setBatchRange] = useState<{ startDate: string; endDate: string } | null>(null);
   const [isProcessingBatch, setIsProcessingBatch] = useState(false);
   const [batchError, setBatchError] = useState('');
   const [actualizingTransaction, setActualizingTransaction] = useState<Transaction | null>(null);
@@ -58,7 +57,11 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryFn: fetchTransactionOptions,
   });
   const forecastRange = getRecurringForecastRange();
-  const earliestBatchDate = getEarliestRecurringProcessDate();
+  const materializationBounds = getNext30DaysMaterializationRange();
+  const isBatchSelectionValid =
+    batchSelectionRange.startDate >= materializationBounds.startDate &&
+    batchSelectionRange.startDate <= batchSelectionRange.endDate &&
+    batchSelectionRange.endDate <= materializationBounds.endDate;
   const projectionsQuery = useQuery({
     queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
     queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
@@ -118,19 +121,17 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   }
 
   async function processBatch() {
-    const today = toLocalDateString(new Date());
-    const cappedEndDate = batchEndDate > today ? today : batchEndDate;
-    if (batchStartDate > cappedEndDate || isProcessingBatch) return;
+    if (!batchRange || isProcessingBatch) return;
 
     setIsProcessingBatch(true);
     setBatchError('');
     try {
-      await processRecurringTransactions({ startDate: batchStartDate, endDate: cappedEndDate });
+      await processRecurringTransactions(batchRange);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         queryClient.invalidateQueries({ queryKey: ['recurring-projections'] }),
       ]);
-      setIsBatchConfirmOpen(false);
+      setBatchRange(null);
     } catch (error) {
       setBatchError(error instanceof Error ? error.message : 'Não foi possível gerar as contas vencidas.');
     } finally {
@@ -197,29 +198,56 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             </div>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3 border-b border-[#edf0ee] bg-[#fafbfa] px-5 py-4 sm:px-6">
-            <label className="block text-[10px] font-medium text-[#56635b]">
-              De
-              <input type="date" min={earliestBatchDate} max={toLocalDateString(new Date())} value={batchStartDate} onChange={(event) => setBatchStartDate(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a]" />
-            </label>
-            <label className="block text-[10px] font-medium text-[#56635b]">
-              Até
-              <input type="date" max={toLocalDateString(new Date())} value={batchEndDate} onChange={(event) => setBatchEndDate(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a]" />
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setBatchError('');
-                setIsBatchConfirmOpen(true);
-              }}
-              disabled={!batchStartDate || !batchEndDate || batchStartDate > batchEndDate || batchEndDate > toLocalDateString(new Date())}
-              className="h-9 rounded-md bg-[#287c68] px-3 text-xs font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Gerar contas vencidas
-            </button>
-            <p className="basis-full text-[10px] text-[#89938d]">
-              A geração inclui todas as regras ativas com vencimento nesse intervalo.
+          <div className="flex flex-col gap-3 border-b border-[#edf0ee] bg-[#fafbfa] px-5 py-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
+            <p className="text-xs text-[#56635b]">
+              Escolha um período entre hoje e os próximos 30 dias. Vencimentos posteriores continuam como projeção.
             </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
+                De
+                <input
+                  aria-label="Data inicial para gerar contas recorrentes"
+                  type="date"
+                  min={materializationBounds.startDate}
+                  max={materializationBounds.endDate}
+                  value={batchSelectionRange.startDate}
+                  onChange={(event) => {
+                    const startDate = event.target.value;
+                    setBatchSelectionRange((current) => ({
+                      startDate,
+                      endDate: current.endDate < startDate ? startDate : current.endDate,
+                    }));
+                  }}
+                  disabled={isProcessingBatch}
+                  className="h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a] outline-none focus:border-[#287c68] disabled:opacity-60"
+                />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
+                Até
+                <input
+                  aria-label="Data final para gerar contas recorrentes"
+                  type="date"
+                  min={batchSelectionRange.startDate || materializationBounds.startDate}
+                  max={materializationBounds.endDate}
+                  value={batchSelectionRange.endDate}
+                  onChange={(event) => setBatchSelectionRange((current) => ({ ...current, endDate: event.target.value }))}
+                  disabled={isProcessingBatch}
+                  className="h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a] outline-none focus:border-[#287c68] disabled:opacity-60"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isBatchSelectionValid) return;
+                  setBatchError('');
+                  setBatchRange({ ...batchSelectionRange });
+                }}
+                disabled={isProcessingBatch || !isBatchSelectionValid}
+                className="h-9 rounded-md bg-[#287c68] px-3 text-xs font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Revisar geração
+              </button>
+            </div>
           </div>
 
           {projectionsQuery.error ? (
@@ -406,14 +434,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           onConfirm={() => void removeTransaction()}
         />
       )}
-      {isBatchConfirmOpen && (
+      {batchRange && (
         <BatchMaterializationDialog
-          startDate={batchStartDate}
-          endDate={batchEndDate}
+          startDate={batchRange.startDate}
+          endDate={batchRange.endDate}
           isSubmitting={isProcessingBatch}
           errorMessage={batchError}
           onClose={() => {
-            if (!isProcessingBatch) setIsBatchConfirmOpen(false);
+            if (!isProcessingBatch) setBatchRange(null);
           }}
           onConfirm={() => void processBatch()}
         />
@@ -452,11 +480,11 @@ function BatchMaterializationDialog({
     <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
       <section role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
         <header className="border-b border-[#edf0ee] px-5 py-4">
-          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar contas recorrentes vencidas</h2>
+          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar contas recorrentes</h2>
         </header>
         <div className="space-y-5 px-5 py-5">
           <p className="text-sm leading-relaxed text-[#56635b]">
-            Esta ação processará <strong>todas as regras recorrentes ativas</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Ciclos já gerados não serão duplicados.
+            Esta ação criará contas estimadas para <strong>todas as regras recorrentes ativas</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Vencimentos posteriores continuam projetados e ciclos já gerados não serão duplicados.
           </p>
           {errorMessage && <p role="alert" className="text-xs text-[#b45f50]">{errorMessage}</p>}
           <div className="flex justify-end gap-2">
