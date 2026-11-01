@@ -44,6 +44,7 @@ export interface ApiRecurringTransactionEstimate {
 }
 
 export interface ApiRecurringTransactionData {
+  nature: ApiTransactionNature;
   description: string;
   accountId: string;
   categoryId: string | null;
@@ -62,6 +63,7 @@ export interface ApiRecurringTransaction {
 }
 
 export interface ApiRecurringTransactionRuleRequest {
+  nature: ApiTransactionNature;
   description: string;
   accountId: string;
   categoryId: string | null;
@@ -84,6 +86,7 @@ export interface ApiRecurringTransactionProjection {
   ruleId: string;
   recurrenceCycle: string;
   dueDate: string;
+  nature: ApiTransactionNature;
   description: string;
   accountId: string;
   categoryId: string | null;
@@ -97,6 +100,7 @@ export interface ApiRecurringTransactionProjection {
 export interface ApiRecurringTransactionProcessRequest {
   startDate: string;
   endDate: string;
+  nature?: ApiTransactionNature;
 }
 
 export interface ApiTransactionPage {

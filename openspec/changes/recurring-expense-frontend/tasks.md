@@ -19,3 +19,9 @@
 ## 4. Integration verification
 
 - [x] 4.1 Run frontend lint and production build, smoke-test read endpoints, and verify rule creation, estimate updates, batch materialization, and actualization with isolated backend tests rather than writing to the persistent local database; verify forecast values remain separate from recorded totals and API errors are visible.
+
+## 5. Income and expense support
+
+- [x] 5.1 Add nature to recurring API types and the rule form, filter categories and business partners by the selected nature, and distinguish income from expenses in the rule list.
+- [x] 5.2 Show virtual projections in both payable and receivable views, scope date-range materialization to the current view's nature, and include virtual recurring income and expenses separately in dashboard forecasts.
+- [x] 5.3 Verify recurring income and expense creation, projections, and materialization with focused backend tests; run frontend lint, TypeScript, and production build.

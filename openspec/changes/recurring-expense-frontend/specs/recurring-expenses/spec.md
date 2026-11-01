@@ -2,20 +2,24 @@
 
 ## Purpose
 
-Allows users to manage monthly recurring expense rules in the frontend and see their forecast occurrences in context, while keeping virtual estimates distinct from persisted and actual transactions.
+Allows users to manage monthly recurring income and expense rules in the frontend and see their forecast occurrences in context, while keeping virtual estimates distinct from persisted and actual transactions.
 
 ## ADDED Requirements
 
-### Requirement: Recurring expense rule management
-The frontend SHALL allow users to view active and inactive monthly expense rules, create rules, edit rule details, and deactivate active rules.
+### Requirement: Recurring transaction rule management
+The frontend SHALL allow users to view active and inactive monthly income and expense rules, create rules, edit rule details, and deactivate active rules.
 
 #### Scenario: View recurring rules
 - **WHEN** the user opens the recurring expenses area
 - **THEN** the frontend displays the available rules and identifies which are active
 
 #### Scenario: Create a recurring rule
-- **WHEN** the user submits a rule with a description, account, first cycle, due day, and positive estimated amount
+- **WHEN** the user submits a rule with a nature, description, account, first cycle, due day, and positive estimated amount
 - **THEN** the frontend creates the rule and refreshes the displayed rule and forecast data
+
+#### Scenario: Choose compatible rule references
+- **WHEN** the user selects the rule nature
+- **THEN** the frontend offers only compatible categories and customer or supplier references
 
 #### Scenario: Edit or deactivate a recurring rule
 - **WHEN** the user saves rule detail changes or confirms deactivation
@@ -37,15 +41,15 @@ The frontend SHALL allow users to add or replace an estimated amount effective f
 - **THEN** the frontend continues to show earlier cycles using their previously effective estimates
 
 ### Requirement: Forecast presentation in financial views
-The frontend SHALL present recurring projections in the dashboard and payable accounts while visually distinguishing virtual forecasts from persisted transactions.
+The frontend SHALL present recurring projections in the dashboard and in payable or receivable accounts according to their nature while visually distinguishing virtual forecasts from persisted transactions.
 
 #### Scenario: Show upcoming forecasts on the dashboard
 - **WHEN** recurring projections exist within the dashboard forecast horizon
 - **THEN** the dashboard presents their monthly estimated amounts as forecast data distinct from recorded transaction totals
 
-#### Scenario: Show forecasts with payable accounts
-- **WHEN** recurring projections fall within the payable forecast horizon
-- **THEN** the payable view presents them as forecasts and does not count a virtual occurrence as a persisted payable transaction
+#### Scenario: Show forecasts with payable and receivable accounts
+- **WHEN** recurring expense or income projections fall within the corresponding account forecast horizon
+- **THEN** the payable or receivable view presents the matching forecasts and does not count a virtual occurrence as a persisted transaction
 
 #### Scenario: Avoid duplicate presentation for a linked transaction
 - **WHEN** a projected occurrence already has a linked transaction
@@ -64,7 +68,7 @@ The frontend SHALL expose an explicit batch action to materialize all active rec
 
 #### Scenario: Materialize forecasts in the selected range
 - **WHEN** the user confirms batch generation for the selected date range
-- **THEN** the frontend processes all active recurring cycles due within that range, clearly identifies the operation as applying to all matching rules, and refreshes forecasts and transactions
+- **THEN** the frontend processes active recurring cycles of the current account nature due within that range, clearly identifies the operation as applying to all matching rules of that nature, and refreshes forecasts and transactions
 
 #### Scenario: Keep forecasts beyond 30 days virtual
 - **WHEN** an occurrence's due date is more than 30 days in the future

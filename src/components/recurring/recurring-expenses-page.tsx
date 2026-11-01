@@ -17,6 +17,7 @@ import type {
   ApiRecurringTransactionCreateRequest,
   ApiRecurringTransactionEstimateRequest,
   ApiRecurringTransactionRuleRequest,
+  ApiTransactionNature,
 } from '@/types/api';
 import { formatCurrency } from '@/lib/utils';
 import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
@@ -172,8 +173,8 @@ export function RecurringExpensesPage() {
           <div className="mb-2 flex items-center gap-2 text-[11px] font-medium text-[#87918c]">
             <span>Início</span><span>/</span><span className="text-[#287c68]">Recorrências</span>
           </div>
-          <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">Despesas recorrentes</h1>
-          <p className="mt-1.5 text-[13px] text-[#7c8781]">Gerencie regras mensais e estimativas futuras.</p>
+          <h1 className="text-[25px] font-semibold leading-tight text-[#1b2722]">Regras recorrentes</h1>
+          <p className="mt-1.5 text-[13px] text-[#7c8781]">Gerencie receitas, despesas e estimativas futuras.</p>
         </div>
         <button
           type="button"
@@ -227,7 +228,7 @@ export function RecurringExpensesPage() {
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-[#eaf3ef] text-[#287c68]"><TrendingUp size={18} /></span>
             <p className="mt-3 text-sm font-medium text-[#48574e]">{showInactive ? 'Nenhuma recorrência cadastrada' : 'Nenhuma regra ativa'}</p>
-            <p className="mt-1 text-xs text-[#929b96]">Crie uma regra para acompanhar estimativas de despesas mensais.</p>
+            <p className="mt-1 text-xs text-[#929b96]">Crie uma regra para acompanhar previsões mensais de receitas ou despesas.</p>
           </div>
         ) : (
           <div className="divide-y divide-[#f0f2f1]">
@@ -243,6 +244,9 @@ export function RecurringExpensesPage() {
                   <div className="min-w-[220px] flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-semibold text-[#34423a]">{data.description}</h3>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${data.nature === 'INFLOW' ? 'bg-[#eaf3ef] text-[#287c68]' : 'bg-[#fbf4e8] text-[#aa7932]'}`}>
+                        {data.nature === 'INFLOW' ? 'Receita' : 'Despesa'}
+                      </span>
                       <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${rule.isActive ? 'bg-[#eaf3ef] text-[#287c68]' : 'bg-[#f1f3f2] text-[#77817d]'}`}>
                         {rule.isActive ? 'Ativa' : 'Inativa'}
                       </span>
@@ -253,7 +257,7 @@ export function RecurringExpensesPage() {
                       {partner ? ` · ${partner.businessPartnerData.name}` : ''}
                     </p>
                     <p className="mt-1 text-[11px] text-[#89938d]">
-                      Vence dia {data.dueDay} · desde {formatCycle(data.firstCycle)}
+                      {data.nature === 'INFLOW' ? 'Recebe' : 'Vence'} dia {data.dueDay} · desde {formatCycle(data.firstCycle)}
                       {data.endCycle ? ` · até ${formatCycle(data.endCycle)}` : ''}
                     </p>
                   </div>
@@ -325,11 +329,13 @@ export function RecurringExpensesPage() {
               <article key={`${projection.ruleId}-${projection.recurrenceCycle}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
                 <div>
                   <p className="text-xs font-medium text-[#37453d]">{projection.description}</p>
-                  <p className="mt-1 text-[11px] text-[#89938d]">Vencimento {formatCycle(projection.recurrenceCycle)} · dia {Number(projection.dueDate.slice(8, 10))}</p>
+                  <p className="mt-1 text-[11px] text-[#89938d]">
+                    {projection.nature === 'INFLOW' ? 'Recebimento' : 'Vencimento'} {formatCycle(projection.recurrenceCycle)} · dia {Number(projection.dueDate.slice(8, 10))}
+                  </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${projection.transactionId ? 'bg-[#edf1f7] text-[#5779a5]' : 'bg-[#fbf4e8] text-[#aa7932]'}`}>
-                    {projection.transactionId ? (projection.isEstimated ? 'Conta estimada' : 'Conta registrada') : 'Prevista'}
+                    {projection.transactionId ? (projection.isEstimated ? 'Transação estimada' : 'Transação registrada') : 'Prevista'}
                   </span>
                   <span className="text-xs font-semibold text-[#34423a]">{formatCurrency(Number(projection.amount))}</span>
                 </div>
@@ -341,7 +347,7 @@ export function RecurringExpensesPage() {
 
       {dialog?.mode === 'create' && (
         <RuleFormDialog
-          title="Nova despesa recorrente"
+          title="Nova recorrência"
           accounts={optionsQuery.data?.accounts ?? []}
           categories={optionsQuery.data?.categories ?? []}
           businessPartners={optionsQuery.data?.businessPartners ?? []}
@@ -377,7 +383,7 @@ export function RecurringExpensesPage() {
         <Dialog title="Desativar recorrência" onClose={() => setDialog(null)}>
           <div className="space-y-5 px-5 py-5 sm:px-6">
             <p className="text-sm text-[#56635b]">
-              Desativar “{dialog.rule.recurringTransactionData.description}”? Ciclos futuros deixarão de ser previstos. Contas já geradas serão preservadas.
+              Desativar “{dialog.rule.recurringTransactionData.description}”? Ciclos futuros deixarão de ser previstos. Transações já geradas serão preservadas.
             </p>
             {operationError && <p role="alert" className="text-xs text-[#b45f50]">{operationError}</p>}
             <div className="flex justify-end gap-2">
@@ -415,6 +421,7 @@ function RuleFormDialog({
   onSubmit: (payload: ApiRecurringTransactionRuleRequest, estimatedAmount: string) => Promise<void>;
 }) {
   const ruleData = rule?.recurringTransactionData;
+  const [nature, setNature] = useState<ApiTransactionNature>(ruleData?.nature ?? 'OUTFLOW');
   const [description, setDescription] = useState(ruleData?.description ?? '');
   const [accountId, setAccountId] = useState(ruleData?.accountId ?? '');
   const [categoryId, setCategoryId] = useState(ruleData?.categoryId ?? '');
@@ -427,6 +434,7 @@ function RuleFormDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const ruleFields: ApiRecurringTransactionRuleRequest = {
+      nature,
       description: description.trim(),
       accountId,
       categoryId: categoryId || null,
@@ -441,6 +449,25 @@ function RuleFormDialog({
   return (
     <Dialog title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-6">
+        <label className={labelClassName}>
+          Natureza
+          <select
+            required
+            value={nature}
+            onChange={(event) => {
+              const nextNature = event.target.value === 'INFLOW' ? 'INFLOW' : 'OUTFLOW';
+              setNature(nextNature);
+              setCategoryId('');
+              setBusinessPartnerId('');
+            }}
+            disabled={Boolean(rule)}
+            className={inputClassName}
+          >
+            <option value="OUTFLOW">Despesa</option>
+            <option value="INFLOW">Receita</option>
+          </select>
+          {rule && <span className="mt-1 block text-[10px] font-normal text-[#89938d]">A natureza não pode ser alterada após a criação.</span>}
+        </label>
         <label className={labelClassName}>
           Descrição
           <input required maxLength={250} value={description} onChange={(event) => setDescription(event.target.value)} className={inputClassName} />
@@ -457,17 +484,17 @@ function RuleFormDialog({
             Categoria (opcional)
             <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClassName}>
               <option value="">Sem categoria</option>
-              {categories.filter((category) => category.categoryData.nature !== 'INFLOW').map((category) => (
+              {categories.filter((category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH').map((category) => (
                 <option key={category.id} value={category.id}>{category.categoryData.name}</option>
               ))}
             </select>
           </label>
         </div>
         <label className={labelClassName}>
-          Fornecedor (opcional)
+          {nature === 'INFLOW' ? 'Cliente' : 'Fornecedor'} (opcional)
           <select value={businessPartnerId} onChange={(event) => setBusinessPartnerId(event.target.value)} className={inputClassName}>
-            <option value="">Sem fornecedor</option>
-            {businessPartners.filter((partner) => partner.businessPartnerData.partnerType === 'SUPPLIER').map((partner) => (
+            <option value="">{nature === 'INFLOW' ? 'Sem cliente' : 'Sem fornecedor'}</option>
+            {businessPartners.filter((partner) => partner.businessPartnerData.partnerType === (nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER')).map((partner) => (
               <option key={partner.id} value={partner.id}>{partner.businessPartnerData.name}</option>
             ))}
           </select>

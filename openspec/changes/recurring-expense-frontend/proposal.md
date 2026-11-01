@@ -2,12 +2,12 @@
 
 ## Why
 
-Recurring expense rules and forecasts are available through the backend but cannot yet be accessed from the frontend. Users need a dedicated place to manage these rules and to see upcoming estimated expenses alongside their financial overview and payable accounts.
+Recurring transaction rules and forecasts are available through the backend but cannot yet be accessed from the frontend. Users need a dedicated place to manage income and expense rules and to see upcoming estimates alongside their financial overview and payable and receivable accounts.
 
 ## What Changes
 
-- Add a dedicated frontend area to list, create, edit, update estimates for, and deactivate recurring expense rules.
-- Display monthly projections in the dashboard and payable accounts, distinguishing virtual forecasts and estimated occurrences from actual transactions.
+- Add a dedicated frontend area to list, create, edit, update estimates for, and deactivate recurring income and expense rules.
+- Display monthly projections in the dashboard and payable and receivable accounts, distinguishing virtual forecasts and estimated occurrences from actual transactions.
 - Allow users to materialize due recurring cycles explicitly and actualize generated estimates with the real amount.
 - Integrate the frontend with the recurring-rule, estimate, projection, processing, and transaction-actualization API operations.
 

@@ -120,24 +120,25 @@ export default function HomePage() {
     return Array.from({ length: 6 }, (_, index) => {
       const monthDate = new Date(start.getFullYear(), start.getMonth() + index, 1);
       const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
-      const recordedExpenses = transactions
-        .filter((transaction) => {
-          const date = new Date(`${transaction.date.slice(0, 10)}T00:00:00`);
-          return transaction.type === 'expense'
-            && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
-        })
-        .reduce((sum, transaction) => sum + transaction.amount, 0);
-      const estimatedExpenses = (recurringProjectionsQuery.data ?? [])
-        .filter((projection) => {
-          const date = new Date(`${projection.dueDate}T00:00:00`);
-          return projection.transactionId === null
-            && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
-        })
-        .reduce((sum, projection) => sum + Number(projection.amount), 0);
+      const monthTransactions = transactions.filter((transaction) => {
+        const date = new Date(`${transaction.date.slice(0, 10)}T00:00:00`);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
+      });
+      const monthProjections = (recurringProjectionsQuery.data ?? []).filter((projection) => {
+        const date = new Date(`${projection.dueDate}T00:00:00`);
+        return projection.transactionId === null
+          && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
+      });
       return {
         month: new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(monthDate).replace('.', ''),
-        Registradas: recordedExpenses,
-        Estimadas: estimatedExpenses,
+        'Receitas registradas': monthTransactions.filter((transaction) => transaction.type === 'income')
+          .reduce((sum, transaction) => sum + transaction.amount, 0),
+        'Receitas previstas': monthProjections.filter((projection) => projection.nature === 'INFLOW')
+          .reduce((sum, projection) => sum + Number(projection.amount), 0),
+        'Despesas registradas': monthTransactions.filter((transaction) => transaction.type === 'expense')
+          .reduce((sum, transaction) => sum + transaction.amount, 0),
+        'Despesas previstas': monthProjections.filter((projection) => projection.nature === 'OUTFLOW')
+          .reduce((sum, projection) => sum + Number(projection.amount), 0),
       };
     });
   }, [forecastRange.startDate, recurringProjectionsQuery.data, transactions]);
@@ -208,15 +209,17 @@ export default function HomePage() {
             })}
           </section>
 
-          <section aria-label="Previsão de despesas recorrentes" className="mt-5 rounded-lg border border-[#e6e9e7] bg-white p-5 shadow-[0_2px_8px_rgba(26,43,37,0.03)] sm:p-6">
+          <section aria-label="Previsão de receitas e despesas recorrentes" className="mt-5 rounded-lg border border-[#e6e9e7] bg-white p-5 shadow-[0_2px_8px_rgba(26,43,37,0.03)] sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-semibold text-[#26342e]">Previsão de despesas</h2>
-                <p className="mt-1 text-xs text-[#89938d]">Despesas registradas e estimativas recorrentes nos próximos seis meses.</p>
+                <h2 className="text-[15px] font-semibold text-[#26342e]">Previsão de receitas e despesas</h2>
+                <p className="mt-1 text-xs text-[#89938d]">Transações registradas e estimativas recorrentes nos próximos seis meses.</p>
               </div>
-              <div className="flex items-center gap-4 pt-1 text-[11px] text-[#758078]">
-                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#aebbb3]" />Registradas</span>
-                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#e7a64a]" />Estimadas</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[11px] text-[#758078]">
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#287c68]" />Receitas registradas</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#8db8a8]" />Receitas previstas</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#aebbb3]" />Despesas registradas</span>
+                <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#e7a64a]" />Despesas previstas</span>
               </div>
             </div>
             {recurringProjectionsQuery.error ? (
@@ -229,20 +232,22 @@ export default function HomePage() {
             ) : recurringProjectionsQuery.isLoading ? (
               <div className="mt-5 h-[220px] animate-pulse rounded-md bg-[#f4f6f5]" />
             ) : (
-              <div className="mt-5 h-[220px] w-full" aria-label="Gráfico de despesas registradas e estimadas por mês">
+              <div className="mt-5 h-[220px] w-full" aria-label="Gráfico de receitas e despesas registradas e previstas por mês">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={recurringForecastData} margin={{ top: 10, right: 4, left: -15, bottom: 0 }} barGap={5}>
                     <CartesianGrid vertical={false} stroke="#edf0ee" strokeDasharray="3 3" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#929b96', fontSize: 11 }} dy={10} />
                     <YAxis axisLine={false} tickLine={false} tick={{ fill: '#929b96', fontSize: 10 }} tickFormatter={(value: number) => value >= 1000 ? `${value / 1000}k` : `${value}`} />
                     <Tooltip cursor={{ fill: '#f6f8f6' }} contentStyle={{ border: '1px solid #e6e9e7', borderRadius: 7, fontSize: 12 }} formatter={(value) => formatCurrency(Number(value))} />
-                    <Bar dataKey="Registradas" fill="#aebbb3" radius={[3, 3, 0, 0]} maxBarSize={24} />
-                    <Bar dataKey="Estimadas" fill="#e7a64a" radius={[3, 3, 0, 0]} maxBarSize={24} />
+                    <Bar dataKey="Receitas registradas" fill="#287c68" radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <Bar dataKey="Receitas previstas" fill="#8db8a8" radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <Bar dataKey="Despesas registradas" fill="#aebbb3" radius={[3, 3, 0, 0]} maxBarSize={20} />
+                    <Bar dataKey="Despesas previstas" fill="#e7a64a" radius={[3, 3, 0, 0]} maxBarSize={20} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             )}
-            <p className="mt-2 text-[10px] text-[#929b96]">Estimativas virtuais não alteram o saldo nem os totais de transações registradas.</p>
+            <p className="mt-2 text-[10px] text-[#929b96]">Estimativas virtuais de receitas e despesas não alteram o saldo nem os totais de transações registradas.</p>
           </section>
 
           <section id="reports" className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">

@@ -57,6 +57,8 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryFn: fetchTransactionOptions,
   });
   const forecastRange = getRecurringForecastRange();
+  const recurringNature = view.type === 'income' ? 'INFLOW' : 'OUTFLOW';
+  const recurringNatureLabel = view.type === 'income' ? 'receitas' : 'despesas';
   const materializationBounds = getNext30DaysMaterializationRange();
   const isBatchSelectionValid =
     batchSelectionRange.startDate >= materializationBounds.startDate &&
@@ -65,12 +67,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const projectionsQuery = useQuery({
     queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
     queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
-    enabled: viewKey === 'payables',
+    enabled: viewKey === 'payables' || viewKey === 'receivables',
   });
 
   const transactions = getTransactionsForView(data?.transactions ?? [], view);
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const virtualProjections = (projectionsQuery.data ?? []).filter((projection) => projection.transactionId === null);
+  const virtualProjections = (projectionsQuery.data ?? []).filter(
+    (projection) => projection.transactionId === null && projection.nature === recurringNature,
+  );
   const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
   const searchValue = search.trim().toLocaleLowerCase('pt-BR');
   const matchingTransactions = transactions.filter((transaction) =>
@@ -126,14 +130,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     setIsProcessingBatch(true);
     setBatchError('');
     try {
-      await processRecurringTransactions(batchRange);
+      await processRecurringTransactions({ ...batchRange, nature: recurringNature });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         queryClient.invalidateQueries({ queryKey: ['recurring-projections'] }),
       ]);
       setBatchRange(null);
     } catch (error) {
-      setBatchError(error instanceof Error ? error.message : 'Não foi possível gerar as contas vencidas.');
+      setBatchError(error instanceof Error ? error.message : 'Não foi possível gerar as transações recorrentes.');
     } finally {
       setIsProcessingBatch(false);
     }
@@ -186,12 +190,12 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         </div>
       </div>
 
-      {viewKey === 'payables' && (
+      {(viewKey === 'payables' || viewKey === 'receivables') && (
         <section aria-label="Previsões recorrentes" className="mb-5 overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf0ee] px-5 py-4 sm:px-6">
             <div>
               <h2 className="text-sm font-semibold text-[#26342e]">Previsões recorrentes</h2>
-              <p className="mt-1 text-[11px] text-[#89938d]">Estimativas virtuais, separadas das contas pendentes registradas.</p>
+              <p className="mt-1 text-[11px] text-[#89938d]">Estimativas virtuais de {recurringNatureLabel}, separadas das transações registradas.</p>
             </div>
             <div className="flex items-center gap-2 rounded-md bg-[#fbf4e8] px-3 py-2 text-xs font-semibold text-[#aa7932]">
               <CalendarDays size={14} /> {formatCurrency(virtualForecastTotal)} previsto
@@ -200,13 +204,13 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
 
           <div className="flex flex-col gap-3 border-b border-[#edf0ee] bg-[#fafbfa] px-5 py-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
             <p className="text-xs text-[#56635b]">
-              Escolha um período entre hoje e os próximos 30 dias. Vencimentos posteriores continuam como projeção.
+              Escolha um período para gerar {recurringNatureLabel} entre hoje e os próximos 30 dias. Depois desse prazo, elas continuam como projeção.
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
                 De
                 <input
-                  aria-label="Data inicial para gerar contas recorrentes"
+                  aria-label={`Data inicial para gerar ${recurringNatureLabel} recorrentes`}
                   type="date"
                   min={materializationBounds.startDate}
                   max={materializationBounds.endDate}
@@ -225,7 +229,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
               <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
                 Até
                 <input
-                  aria-label="Data final para gerar contas recorrentes"
+                  aria-label={`Data final para gerar ${recurringNatureLabel} recorrentes`}
                   type="date"
                   min={batchSelectionRange.startDate || materializationBounds.startDate}
                   max={materializationBounds.endDate}
@@ -267,7 +271,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                 <article key={`${projection.ruleId}-${projection.recurrenceCycle}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
                   <div>
                     <p className="text-xs font-medium text-[#37453d]">{projection.description}</p>
-                    <p className="mt-1 text-[11px] text-[#89938d]">Vencimento {formatDate(projection.dueDate)}</p>
+                    <p className="mt-1 text-[11px] text-[#89938d]">{view.type === 'income' ? 'Recebimento' : 'Vencimento'} {formatDate(projection.dueDate)}</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Prevista</span>
@@ -438,6 +442,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         <BatchMaterializationDialog
           startDate={batchRange.startDate}
           endDate={batchRange.endDate}
+          natureLabel={recurringNatureLabel}
           isSubmitting={isProcessingBatch}
           errorMessage={batchError}
           onClose={() => {
@@ -464,6 +469,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
 function BatchMaterializationDialog({
   startDate,
   endDate,
+  natureLabel,
   isSubmitting,
   errorMessage,
   onClose,
@@ -471,6 +477,7 @@ function BatchMaterializationDialog({
 }: {
   startDate: string;
   endDate: string;
+  natureLabel: string;
   isSubmitting: boolean;
   errorMessage: string;
   onClose: () => void;
@@ -480,11 +487,11 @@ function BatchMaterializationDialog({
     <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
       <section role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
         <header className="border-b border-[#edf0ee] px-5 py-4">
-          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar contas recorrentes</h2>
+          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar {natureLabel} recorrentes</h2>
         </header>
         <div className="space-y-5 px-5 py-5">
           <p className="text-sm leading-relaxed text-[#56635b]">
-            Esta ação criará contas estimadas para <strong>todas as regras recorrentes ativas</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Vencimentos posteriores continuam projetados e ciclos já gerados não serão duplicados.
+            Esta ação criará transações estimadas para <strong>todas as regras recorrentes ativas de {natureLabel}</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Vencimentos posteriores continuam projetados e ciclos já gerados não serão duplicados.
           </p>
           {errorMessage && <p role="alert" className="text-xs text-[#b45f50]">{errorMessage}</p>}
           <div className="flex justify-end gap-2">
