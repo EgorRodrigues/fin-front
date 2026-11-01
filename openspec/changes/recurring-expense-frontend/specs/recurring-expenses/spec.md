@@ -29,16 +29,16 @@ The frontend SHALL allow users to view active and inactive monthly income and ex
 - **WHEN** a rule request fails
 - **THEN** the frontend presents the API error and does not show the operation as successful
 
-### Requirement: Effective-cycle estimate management
-The frontend SHALL allow users to add or replace an estimated amount effective from a selected monthly cycle.
+### Requirement: Current estimate management
+The frontend SHALL allow users to update the current estimated amount for a recurring rule.
 
-#### Scenario: Change an estimate from a selected cycle
-- **WHEN** the user submits a positive amount and an effective cycle
-- **THEN** the frontend saves the estimate and refreshes projections from the affected cycle
+#### Scenario: Change the current estimate
+- **WHEN** the user submits a positive estimated amount
+- **THEN** the frontend updates the rule and refreshes its projections
 
-#### Scenario: Preserve previous estimates when changing a future estimate
-- **WHEN** the user changes an estimate for a later cycle
-- **THEN** the frontend continues to show earlier cycles using their previously effective estimates
+#### Scenario: Preserve existing transactions when changing an estimate
+- **WHEN** the user changes a rule's current estimated amount
+- **THEN** the frontend preserves all already materialized transaction values and actual amounts
 
 ### Requirement: Forecast presentation in financial views
 The frontend SHALL present recurring projections in the dashboard and in payable or receivable accounts according to their nature while visually distinguishing virtual forecasts from persisted transactions.

@@ -38,20 +38,9 @@ function localDateValue(date: Date) {
   return `${year}-${month}`;
 }
 
-function currentCycleValue() {
-  return `${localDateValue(new Date())}-01`;
-}
-
 function formatCycle(cycle: string) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
     .format(new Date(`${cycle.slice(0, 10)}T00:00:00`));
-}
-
-function estimateForCycle(rule: ApiRecurringTransaction, cycle: string) {
-  const estimates = [...rule.recurringTransactionData.estimates]
-    .sort((first, second) => first.effectiveCycle.localeCompare(second.effectiveCycle));
-  const effective = estimates.filter((estimate) => estimate.effectiveCycle <= cycle).at(-1);
-  return effective ?? estimates[0];
 }
 
 function Dialog({
@@ -234,8 +223,6 @@ export function RecurringExpensesPage() {
           <div className="divide-y divide-[#f0f2f1]">
             {rules.map((rule) => {
               const data = rule.recurringTransactionData;
-              const estimateCycle = currentCycleValue() < data.firstCycle ? data.firstCycle : currentCycleValue();
-              const estimate = estimateForCycle(rule, estimateCycle);
               const account = optionsQuery.data?.accounts.find((item) => item.id === data.accountId);
               const category = optionsQuery.data?.categories.find((item) => item.id === data.categoryId);
               const partner = optionsQuery.data?.businessPartners.find((item) => item.id === data.businessPartnerId);
@@ -262,11 +249,9 @@ export function RecurringExpensesPage() {
                     </p>
                   </div>
                   <div className="min-w-[130px]">
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#929b96]">
-                      Estimativa · {estimate ? formatCycle(estimate.effectiveCycle) : 'indisponível'}
-                    </p>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#929b96]">Estimativa atual</p>
                     <p className="mt-1 text-sm font-semibold text-[#aa7932]">
-                      {estimate ? formatCurrency(Number(estimate.estimatedAmount)) : 'Sem estimativa'}
+                      {formatCurrency(Number(data.estimatedAmount))}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -545,27 +530,21 @@ function EstimateFormDialog({
   onSubmit: (payload: ApiRecurringTransactionEstimateRequest) => Promise<void>;
 }) {
   const data = rule.recurringTransactionData;
-  const initialCycle = currentCycleValue() < data.firstCycle ? data.firstCycle : currentCycleValue();
-  const [effectiveCycle, setEffectiveCycle] = useState(initialCycle.slice(0, 7));
-  const [estimatedAmount, setEstimatedAmount] = useState('');
+  const [estimatedAmount, setEstimatedAmount] = useState(data.estimatedAmount);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onSubmit({ effectiveCycle: `${effectiveCycle}-01`, estimatedAmount });
+    await onSubmit({ estimatedAmount });
   }
 
   return (
     <Dialog title={`Atualizar estimativa · ${data.description}`} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-6">
         <p className="text-xs leading-relaxed text-[#77817d]">
-          O novo valor vale a partir do ciclo escolhido. Estimativas anteriores e valores reais já informados permanecem preservados.
+          O novo valor será usado nas próximas previsões. Valores de transações já geradas permanecem preservados.
         </p>
         <label className={labelClassName}>
-          Vigente a partir de
-          <input required type="month" min={data.firstCycle.slice(0, 7)} max={data.endCycle?.slice(0, 7)} value={effectiveCycle} onChange={(event) => setEffectiveCycle(event.target.value)} className={inputClassName} />
-        </label>
-        <label className={labelClassName}>
-          Novo valor estimado
+          Valor estimado
           <input required type="number" min="0.01" step="0.01" value={estimatedAmount} onChange={(event) => setEstimatedAmount(event.target.value)} className={inputClassName} />
         </label>
         {error && <p role="alert" className="text-xs text-[#b45f50]">{error}</p>}

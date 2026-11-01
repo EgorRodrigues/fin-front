@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for motivation and `specs/recurring-expenses/spec.md` for observable behavior. The frontend uses a shared `fetchAPI` client, React Query for server state, and separate dashboard and payable views. The backend exposes rule CRUD, effective-cycle estimate updates, date-bounded projections, explicit due-cycle processing, and transaction actualization. Existing dashboard totals and payable records are based on persisted transactions only.
+See `proposal.md` for motivation and `specs/recurring-expenses/spec.md` for observable behavior. The frontend uses a shared `fetchAPI` client, React Query for server state, and separate dashboard and payable views. The backend exposes rule CRUD, current estimate updates, date-bounded projections, explicit due-cycle processing, and transaction actualization. Existing dashboard totals and payable records are based on persisted transactions only.
 
 ## Goals / Non-Goals
 
@@ -21,7 +21,7 @@ See `proposal.md` for motivation and `specs/recurring-expenses/spec.md` for obse
 
 1. **Add a dedicated `/recorrencias` screen.** Put rule listing and management in a distinct area linked from the main navigation. Keep creation/editing and estimate changes in focused forms or dialogs using the existing management-page and transaction-modal interaction patterns. This avoids overloading the regular transaction form, which represents individual persisted transactions.
 
-2. **Model recurring API responses independently.** Add frontend wire types for rule nature, estimate, projection, and process payloads and functions that call the existing backend routes. Do not mix projections into the existing `Transaction` list response: a virtual occurrence has no transaction ID and cannot support ordinary transaction actions.
+2. **Model recurring API responses independently.** Add frontend wire types for rule nature and its current estimated amount, projections, and process payloads, plus functions that call the backend routes. Do not mix projections into the existing `Transaction` list response: a virtual occurrence has no transaction ID and cannot support ordinary transaction actions.
 
 3. **Use React Query for rules and date-bounded projections.** Query keys include projection start and end dates. The dedicated screen requests its visible forecast horizon; the dashboard requests the current month through the next six months; payable and receivable views request their upcoming forecast horizon. Mutations invalidate recurring rules, relevant projection queries, and transactions when materialization or actualization changes persisted data.
 
@@ -38,7 +38,7 @@ See `proposal.md` for motivation and `specs/recurring-expenses/spec.md` for obse
 - [Dashboard aggregates and transaction-backed projections can overlap] → Add only projections without a linked transaction to virtual forecast totals and test mixed virtual/materialized cycles.
 - [Batch processing may materialize cycles for several rules] → State the next-30-days range and all-rules scope before confirmation.
 - [A client may try to materialize beyond the intended horizon] → Enforce the 30-day maximum in the backend and surface API errors.
-- [Projection data can become stale after estimate or rule edits] → Invalidate rule and projection queries after every relevant mutation.
+- [Projection data can become stale after current estimate or rule edits] → Invalidate rule and projection queries after every relevant mutation.
 - [A rule API failure could otherwise look like an empty state] → Use explicit loading, error, retry, and empty states for recurring data.
 - [Existing payable totals have established meaning] → Keep forecast sums separate and label both recorded and forecast values.
 

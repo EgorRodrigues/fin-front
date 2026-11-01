@@ -8,7 +8,7 @@
 ## 2. Recurring rule management
 
 - [x] 2.1 Add the recurring expenses route and navigation entry with active/inactive rule listing, rule creation, editing, and deactivation; verify the page handles loading, empty, and API error states and the production build succeeds.
-- [x] 2.2 Add effective-cycle estimate updates and refresh affected rule and forecast data after save; verify an estimate change is reflected from its selected cycle without changing earlier displayed cycles.
+- [x] 2.2 Add current estimate updates and refresh affected rule and forecast data after save; verify the new amount appears in virtual projections while existing transactions remain unchanged.
 
 ## 3. Forecast integration
 

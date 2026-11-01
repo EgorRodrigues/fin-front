@@ -36,13 +36,6 @@ export interface ApiTransaction {
   transactionData: ApiTransactionData;
 }
 
-export interface ApiRecurringTransactionEstimate {
-  id: string;
-  effectiveCycle: string;
-  estimatedAmount: string;
-  createdAt: string;
-}
-
 export interface ApiRecurringTransactionData {
   nature: ApiTransactionNature;
   description: string;
@@ -52,7 +45,7 @@ export interface ApiRecurringTransactionData {
   firstCycle: string;
   endCycle: string | null;
   dueDay: number;
-  estimates: ApiRecurringTransactionEstimate[];
+  estimatedAmount: string;
 }
 
 export interface ApiRecurringTransaction {
@@ -78,7 +71,6 @@ export interface ApiRecurringTransactionCreateRequest extends ApiRecurringTransa
 }
 
 export interface ApiRecurringTransactionEstimateRequest {
-  effectiveCycle: string;
   estimatedAmount: string;
 }
 

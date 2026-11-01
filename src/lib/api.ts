@@ -4,7 +4,6 @@ import type {
   ApiCategory,
   ApiRecurringTransaction,
   ApiRecurringTransactionCreateRequest,
-  ApiRecurringTransactionEstimate,
   ApiRecurringTransactionEstimateRequest,
   ApiRecurringTransactionProcessRequest,
   ApiRecurringTransactionProjection,
@@ -268,8 +267,8 @@ export function deactivateRecurringTransaction(id: string): Promise<void> {
 export function updateRecurringTransactionEstimate(
   id: string,
   payload: ApiRecurringTransactionEstimateRequest,
-): Promise<ApiRecurringTransactionEstimate> {
-  return fetchAPI<ApiRecurringTransactionEstimate>(`/recurring-transactions/${id}/estimates`, {
+): Promise<ApiRecurringTransaction> {
+  return fetchAPI<ApiRecurringTransaction>(`/recurring-transactions/${id}/estimate`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
