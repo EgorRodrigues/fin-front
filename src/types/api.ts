@@ -95,6 +95,10 @@ export interface ApiRecurringTransactionProcessRequest {
   nature?: ApiTransactionNature;
 }
 
+export interface ApiRecurringTransactionOccurrenceProcessRequest {
+  recurrenceCycle: string;
+}
+
 export interface ApiTransactionPage {
   content: ApiTransaction[];
   totalPages: number;

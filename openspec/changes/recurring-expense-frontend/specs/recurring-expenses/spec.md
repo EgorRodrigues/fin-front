@@ -51,6 +51,10 @@ The frontend SHALL present recurring projections in the dashboard and in payable
 - **WHEN** recurring expense or income projections fall within the corresponding account forecast horizon
 - **THEN** the payable or receivable view presents the matching forecasts and does not count a virtual occurrence as a persisted transaction
 
+#### Scenario: Present virtual forecasts with persisted accounts
+- **WHEN** a payable or receivable view contains both persisted transactions and virtual recurring forecasts
+- **THEN** the frontend presents them in the same list, clearly labels virtual occurrences, and keeps forecast and persisted totals distinct
+
 #### Scenario: Avoid duplicate presentation for a linked transaction
 - **WHEN** a projected occurrence already has a linked transaction
 - **THEN** the frontend presents that cycle once and uses the persisted transaction as its source of amount and status
@@ -59,20 +63,20 @@ The frontend SHALL present recurring projections in the dashboard and in payable
 - **WHEN** the forecast API request fails
 - **THEN** the frontend displays an explicit forecast error and allows retry without reporting an empty successful forecast
 
-### Requirement: Explicit materialization and actualization
-The frontend SHALL expose an explicit batch action to materialize all active recurring cycles due today or within the next 30 days and to record the real amount of a generated estimated transaction.
+### Requirement: Individual materialization and actualization
+The frontend SHALL allow the user to explicitly materialize one selected recurring occurrence at a time and to record the real amount of a generated estimated transaction.
 
-#### Scenario: Select a materialization date range within 30 days
-- **WHEN** the user chooses a start and end date for batch generation
-- **THEN** the frontend allows dates from today through 30 days ahead, defaults to that full range, and prevents selecting a reversed or out-of-range interval
-
-#### Scenario: Materialize forecasts in the selected range
-- **WHEN** the user confirms batch generation for the selected date range
-- **THEN** the frontend processes active recurring cycles of the current account nature due within that range, clearly identifies the operation as applying to all matching rules of that nature, and refreshes forecasts and transactions
+#### Scenario: Materialize one selected occurrence
+- **WHEN** the user selects and confirms a virtual occurrence due within the next 30 days
+- **THEN** the frontend creates only that rule's occurrence, identifies its description, due date, and estimated amount before confirmation, and refreshes forecasts and transactions
 
 #### Scenario: Keep forecasts beyond 30 days virtual
 - **WHEN** an occurrence's due date is more than 30 days in the future
-- **THEN** the frontend leaves it as a projection and does not materialize it in the batch action
+- **THEN** the frontend leaves it as a projection and does not offer materialization yet
+
+#### Scenario: Do not generate occurrences for inactive rules
+- **WHEN** a virtual occurrence belongs to an inactive recurring rule
+- **THEN** the frontend does not offer its materialization
 
 #### Scenario: Record the real amount for an estimated transaction
 - **WHEN** the user submits the real amount for a persisted estimated transaction

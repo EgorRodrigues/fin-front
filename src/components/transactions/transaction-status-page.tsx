@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { actualizeTransaction, createTransaction, deleteTransaction, fetchRecurringProjections, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactions, replaceTransaction } from '@/lib/api';
+import { actualizeTransaction, createTransaction, deleteTransaction, fetchRecurringProjections, fetchRecurringTransactions, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactionOccurrence, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
-import type { TransactionCreateRequest } from '@/types/api';
+import type { ApiRecurringTransactionProjection, TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { getNext30DaysMaterializationRange, getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import { TransactionModal } from './transaction-modal';
@@ -25,6 +25,10 @@ type ModalState =
   | { mode: 'create' }
   | { mode: 'edit' | 'pay'; transaction: Transaction };
 
+type AccountRow =
+  | { kind: 'transaction'; transaction: Transaction; date: string; searchableText: string }
+  | { kind: 'projection'; projection: ApiRecurringTransactionProjection; date: string; searchableText: string };
+
 export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey }) {
   const view = transactionViews[viewKey];
   const [search, setSearch] = useState('');
@@ -35,10 +39,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const [deletingTransaction, setDeletingTransaction] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const [batchSelectionRange, setBatchSelectionRange] = useState(() => getNext30DaysMaterializationRange());
-  const [batchRange, setBatchRange] = useState<{ startDate: string; endDate: string } | null>(null);
-  const [isProcessingBatch, setIsProcessingBatch] = useState(false);
-  const [batchError, setBatchError] = useState('');
+  const [projectionToMaterialize, setProjectionToMaterialize] = useState<ApiRecurringTransactionProjection | null>(null);
+  const [isMaterializing, setIsMaterializing] = useState(false);
+  const [materializationError, setMaterializationError] = useState('');
   const [actualizingTransaction, setActualizingTransaction] = useState<Transaction | null>(null);
   const [actualizationError, setActualizationError] = useState('');
   const [isActualizing, setIsActualizing] = useState(false);
@@ -60,14 +63,16 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   const recurringNature = view.type === 'income' ? 'INFLOW' : 'OUTFLOW';
   const recurringNatureLabel = view.type === 'income' ? 'receitas' : 'despesas';
   const materializationBounds = getNext30DaysMaterializationRange();
-  const isBatchSelectionValid =
-    batchSelectionRange.startDate >= materializationBounds.startDate &&
-    batchSelectionRange.startDate <= batchSelectionRange.endDate &&
-    batchSelectionRange.endDate <= materializationBounds.endDate;
+  const isAccountView = viewKey === 'payables' || viewKey === 'receivables';
   const projectionsQuery = useQuery({
     queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
     queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
-    enabled: viewKey === 'payables' || viewKey === 'receivables',
+    enabled: isAccountView,
+  });
+  const recurringRulesQuery = useQuery({
+    queryKey: ['recurring-transactions'],
+    queryFn: () => fetchRecurringTransactions(),
+    enabled: isAccountView,
   });
 
   const transactions = getTransactionsForView(data?.transactions ?? [], view);
@@ -76,9 +81,26 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     (projection) => projection.transactionId === null && projection.nature === recurringNature,
   );
   const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
+  const activeRuleIds = new Set(
+    (recurringRulesQuery.data ?? []).filter((rule) => rule.isActive).map((rule) => rule.id),
+  );
+  const accountRows: AccountRow[] = [
+    ...transactions.map((transaction) => ({
+      kind: 'transaction' as const,
+      transaction,
+      date: transaction.dueDate ?? transaction.date,
+      searchableText: `${transaction.description} ${transaction.category}`,
+    })),
+    ...virtualProjections.map((projection) => ({
+      kind: 'projection' as const,
+      projection,
+      date: projection.dueDate,
+      searchableText: `${projection.description} ${options?.categories.find((category) => category.id === projection.categoryId)?.categoryData.name ?? ''}`,
+    })),
+  ].sort((first, second) => second.date.localeCompare(first.date));
   const searchValue = search.trim().toLocaleLowerCase('pt-BR');
-  const matchingTransactions = transactions.filter((transaction) =>
-    `${transaction.description} ${transaction.category}`.toLocaleLowerCase('pt-BR').includes(searchValue),
+  const matchingRows = accountRows.filter((row) =>
+    row.searchableText.toLocaleLowerCase('pt-BR').includes(searchValue),
   );
   const ViewIcon = view.icon;
 
@@ -124,22 +146,23 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     }
   }
 
-  async function processBatch() {
-    if (!batchRange || isProcessingBatch) return;
-
-    setIsProcessingBatch(true);
-    setBatchError('');
+  async function materializeProjection() {
+    if (!projectionToMaterialize || isMaterializing) return;
+    setIsMaterializing(true);
+    setMaterializationError('');
     try {
-      await processRecurringTransactions({ ...batchRange, nature: recurringNature });
+      await processRecurringTransactionOccurrence(projectionToMaterialize.ruleId, {
+        recurrenceCycle: projectionToMaterialize.recurrenceCycle,
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         queryClient.invalidateQueries({ queryKey: ['recurring-projections'] }),
       ]);
-      setBatchRange(null);
+      setProjectionToMaterialize(null);
     } catch (error) {
-      setBatchError(error instanceof Error ? error.message : 'Não foi possível gerar as transações recorrentes.');
+      setMaterializationError(error instanceof Error ? error.message : 'Não foi possível gerar esta transação.');
     } finally {
-      setIsProcessingBatch(false);
+      setIsMaterializing(false);
     }
   }
 
@@ -177,6 +200,13 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             {view.amountLabel}
             <span className={`font-semibold ${view.amountTone}`}>{isLoading ? '...' : formatCurrency(totalAmount)}</span>
           </div>
+          {isAccountView && (
+            <div className="flex items-center gap-2 rounded-md border border-[#f0e5cd] bg-[#fffaf0] px-3 py-2.5 text-xs font-medium text-[#8b6a30]">
+              <CalendarDays size={15} />
+              Previsões de {recurringNatureLabel}
+              <span className="font-semibold">{projectionsQuery.isLoading ? '...' : formatCurrency(virtualForecastTotal)}</span>
+            </div>
+          )}
           {view.status === 'pending' && (
             <button
               type="button"
@@ -190,98 +220,10 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         </div>
       </div>
 
-      {(viewKey === 'payables' || viewKey === 'receivables') && (
-        <section aria-label="Previsões recorrentes" className="mb-5 overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf0ee] px-5 py-4 sm:px-6">
-            <div>
-              <h2 className="text-sm font-semibold text-[#26342e]">Previsões recorrentes</h2>
-              <p className="mt-1 text-[11px] text-[#89938d]">Estimativas virtuais de {recurringNatureLabel}, separadas das transações registradas.</p>
-            </div>
-            <div className="flex items-center gap-2 rounded-md bg-[#fbf4e8] px-3 py-2 text-xs font-semibold text-[#aa7932]">
-              <CalendarDays size={14} /> {formatCurrency(virtualForecastTotal)} previsto
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 border-b border-[#edf0ee] bg-[#fafbfa] px-5 py-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
-            <p className="text-xs text-[#56635b]">
-              Escolha um período para gerar {recurringNatureLabel} entre hoje e os próximos 30 dias. Depois desse prazo, elas continuam como projeção.
-            </p>
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
-                De
-                <input
-                  aria-label={`Data inicial para gerar ${recurringNatureLabel} recorrentes`}
-                  type="date"
-                  min={materializationBounds.startDate}
-                  max={materializationBounds.endDate}
-                  value={batchSelectionRange.startDate}
-                  onChange={(event) => {
-                    const startDate = event.target.value;
-                    setBatchSelectionRange((current) => ({
-                      startDate,
-                      endDate: current.endDate < startDate ? startDate : current.endDate,
-                    }));
-                  }}
-                  disabled={isProcessingBatch}
-                  className="h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a] outline-none focus:border-[#287c68] disabled:opacity-60"
-                />
-              </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[#68756d]">
-                Até
-                <input
-                  aria-label={`Data final para gerar ${recurringNatureLabel} recorrentes`}
-                  type="date"
-                  min={batchSelectionRange.startDate || materializationBounds.startDate}
-                  max={materializationBounds.endDate}
-                  value={batchSelectionRange.endDate}
-                  onChange={(event) => setBatchSelectionRange((current) => ({ ...current, endDate: event.target.value }))}
-                  disabled={isProcessingBatch}
-                  className="h-9 rounded-md border border-[#dfe5e1] bg-white px-2 text-xs text-[#34423a] outline-none focus:border-[#287c68] disabled:opacity-60"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isBatchSelectionValid) return;
-                  setBatchError('');
-                  setBatchRange({ ...batchSelectionRange });
-                }}
-                disabled={isProcessingBatch || !isBatchSelectionValid}
-                className="h-9 rounded-md bg-[#287c68] px-3 text-xs font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Revisar geração
-              </button>
-            </div>
-          </div>
-
-          {projectionsQuery.error ? (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-[#9d5143] sm:px-6">
-              <span>Não foi possível carregar as previsões recorrentes.</span>
-              <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void projectionsQuery.refetch()}>Tentar novamente</button>
-            </div>
-          ) : projectionsQuery.isLoading ? (
-            <div className="space-y-3 p-5">
-              {[0, 1, 2].map((item) => <div key={item} className="h-11 animate-pulse rounded bg-[#f4f6f5]" />)}
-            </div>
-          ) : virtualProjections.length === 0 ? (
-            <p className="px-5 py-7 text-center text-xs text-[#929b96]">Nenhuma ocorrência virtual prevista nos próximos seis meses.</p>
-          ) : (
-            <div className="divide-y divide-[#f0f2f1]">
-              {virtualProjections.map((projection) => (
-                <article key={`${projection.ruleId}-${projection.recurrenceCycle}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
-                  <div>
-                    <p className="text-xs font-medium text-[#37453d]">{projection.description}</p>
-                    <p className="mt-1 text-[11px] text-[#89938d]">{view.type === 'income' ? 'Recebimento' : 'Vencimento'} {formatDate(projection.dueDate)}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Prevista</span>
-                    <span className="text-xs font-semibold text-[#34423a]">{formatCurrency(Number(projection.amount))}</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+      {isAccountView && (
+        <p className="mb-4 text-xs text-[#89938d]">
+          Previsões recorrentes aparecem junto às transações e não compõem o total pendente. Cada ocorrência pode ser gerada individualmente quando o vencimento estiver entre hoje e os próximos 30 dias.
+        </p>
       )}
 
       <div className="mb-4 flex h-9 max-w-[360px] items-center gap-2 rounded-md border border-[#e7ebe8] bg-white px-3 text-[#99a29d]">
@@ -295,23 +237,27 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         />
       </div>
 
-      {(error || optionsError) && (
+      {(error || optionsError || (isAccountView && (projectionsQuery.error || recurringRulesQuery.error))) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-sm text-[#9d5143]">
           <span>Não foi possível carregar os dados necessários. Verifique a conexão com o servidor.</span>
           <button
             className="font-semibold underline underline-offset-2"
-            onClick={() => void Promise.all([refetch(), refetchOptions()])}
+            onClick={() => void Promise.all([
+              refetch(),
+              refetchOptions(),
+              ...(isAccountView ? [projectionsQuery.refetch(), recurringRulesQuery.refetch()] : []),
+            ])}
           >
             Tentar novamente
           </button>
         </div>
       )}
 
-      {isLoading ? (
+      {isLoading || (isAccountView && (projectionsQuery.isLoading || recurringRulesQuery.isLoading)) ? (
         <div className="space-y-3 rounded-lg border border-[#e6e9e7] bg-white p-5">
           {[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded bg-[#f4f6f5]" />)}
         </div>
-      ) : matchingTransactions.length === 0 ? (
+      ) : matchingRows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-[#e6e9e7] bg-white p-12 text-center">
           <span className={`grid h-10 w-10 place-items-center rounded-full ${view.tone} ${view.iconTone}`}><ViewIcon size={18} /></span>
           <p className="mt-3 text-sm font-medium text-[#48574e]">{search ? 'Nenhum resultado encontrado' : view.emptyTitle}</p>
@@ -323,14 +269,65 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             <table className="w-full min-w-[790px] text-left">
               <thead><tr className="bg-[#fafbfa] text-[10px] font-semibold uppercase tracking-[0.08em] text-[#929b96]"><th className="px-6 py-3">Descrição</th><th className="px-4 py-3">Categoria</th><th className="px-4 py-3">Data</th><th className="px-4 py-3 text-right">Valor</th><th className="px-4 py-3 text-right">Status</th><th className="px-6 py-3 text-right">Ações</th></tr></thead>
               <tbody>
-                {matchingTransactions.map((transaction: Transaction) => {
+                {matchingRows.map((row) => {
+                  if (row.kind === 'projection') {
+                    const projection = row.projection;
+                    const isRuleActive = activeRuleIds.has(projection.ruleId);
+                    const canMaterialize =
+                      isRuleActive &&
+                      projection.dueDate >= materializationBounds.startDate &&
+                      projection.dueDate <= materializationBounds.endDate;
+                    let unavailableLabel = 'Fora do período de geração';
+                    if (recurringRulesQuery.error) unavailableLabel = 'Não foi possível validar';
+                    else if (!isRuleActive) unavailableLabel = 'Regra inativa';
+                    const category = options?.categories.find((item) => item.id === projection.categoryId);
+                    return (
+                      <tr key={`${projection.ruleId}-${projection.recurrenceCycle}`} className="border-t border-[#f0f2f1] bg-[#fffdfa] text-xs hover:bg-[#fcfdfc]">
+                        <td className="px-6 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}>
+                              {view.type === 'income' ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                            </span>
+                            <span className="max-w-[220px] truncate font-medium text-[#37453d]">{projection.description}</span>
+                            <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Prevista</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-[#77817b]">{category?.categoryData.name ?? '—'}</td>
+                        <td className="px-4 py-3.5 text-[#77817b]">{formatDate(projection.dueDate)}</td>
+                        <td className={`px-4 py-3.5 text-right font-semibold ${view.type === 'income' ? 'text-[#287c68]' : 'text-[#4b554f]'}`}>
+                          {view.type === 'income' ? '+' : '-'}{formatCurrency(Number(projection.amount))}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          <span className="inline-flex rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Projeção</span>
+                        </td>
+                        <td className="px-6 py-3.5 text-right">
+                          {canMaterialize ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMaterializationError('');
+                                setProjectionToMaterialize(projection);
+                              }}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#287c68] px-2.5 text-[11px] font-semibold text-white hover:bg-[#216b5a]"
+                            >
+                              Gerar transação
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-[#929b96]">{unavailableLabel}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const transaction = row.transaction;
                   const status = statusPresentation[transaction.status];
                   const isIncome = transaction.type === 'income';
                   return (
                     <tr key={transaction.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
                       <td className="px-6 py-3.5"><div className="flex items-center gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}>{isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="max-w-[220px] truncate font-medium text-[#37453d]">{transaction.description}</span>{transaction.isEstimated && <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Estimativa</span>}</div></td>
                       <td className="px-4 py-3.5 text-[#77817b]">{transaction.category}</td>
-                      <td className="px-4 py-3.5 text-[#77817b]">{formatDate(transaction.date)}</td>
+                      <td className="px-4 py-3.5 text-[#77817b]">{formatDate(transaction.dueDate ?? transaction.date)}</td>
                       <td className={`px-4 py-3.5 text-right font-semibold ${isIncome ? 'text-[#287c68]' : 'text-[#4b554f]'}`}>{isIncome ? '+' : '-'}{formatCurrency(transaction.amount)}</td>
                       <td className="px-4 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
                       <td className="px-6 py-3.5">
@@ -398,7 +395,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
             </table>
           </div>
           <div className="flex items-center justify-between border-t border-[#edf0ee] px-5 py-3 text-[11px] text-[#929b96] sm:px-6">
-            <span>Exibindo {matchingTransactions.length} de {transactions.length} {view.title.toLocaleLowerCase('pt-BR')}</span>
+            <span>
+              Exibindo {matchingRows.length} itens: {matchingRows.filter((row) => row.kind === 'transaction').length} transações e {matchingRows.filter((row) => row.kind === 'projection').length} previsões
+            </span>
             <span className="hidden items-center gap-1.5 sm:flex"><span className={`h-1.5 w-1.5 rounded-full ${view.iconTone.replace('text-', 'bg-')}`} />Dados sincronizados</span>
           </div>
         </div>
@@ -438,17 +437,15 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           onConfirm={() => void removeTransaction()}
         />
       )}
-      {batchRange && (
-        <BatchMaterializationDialog
-          startDate={batchRange.startDate}
-          endDate={batchRange.endDate}
-          natureLabel={recurringNatureLabel}
-          isSubmitting={isProcessingBatch}
-          errorMessage={batchError}
+      {projectionToMaterialize && (
+        <MaterializeOccurrenceDialog
+          projection={projectionToMaterialize}
+          isSubmitting={isMaterializing}
+          errorMessage={materializationError}
           onClose={() => {
-            if (!isProcessingBatch) setBatchRange(null);
+            if (!isMaterializing) setProjectionToMaterialize(null);
           }}
-          onConfirm={() => void processBatch()}
+          onConfirm={() => void materializeProjection()}
         />
       )}
       {actualizingTransaction && (
@@ -466,18 +463,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
   );
 }
 
-function BatchMaterializationDialog({
-  startDate,
-  endDate,
-  natureLabel,
+function MaterializeOccurrenceDialog({
+  projection,
   isSubmitting,
   errorMessage,
   onClose,
   onConfirm,
 }: {
-  startDate: string;
-  endDate: string;
-  natureLabel: string;
+  projection: ApiRecurringTransactionProjection;
   isSubmitting: boolean;
   errorMessage: string;
   onClose: () => void;
@@ -485,19 +478,24 @@ function BatchMaterializationDialog({
 }) {
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
-      <section role="dialog" aria-modal="true" aria-labelledby="batch-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="materialize-dialog-title" className="w-full max-w-md rounded-xl bg-white shadow-xl">
         <header className="border-b border-[#edf0ee] px-5 py-4">
-          <h2 id="batch-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar {natureLabel} recorrentes</h2>
+          <h2 id="materialize-dialog-title" className="text-base font-semibold text-[#26342e]">Gerar transação prevista</h2>
         </header>
         <div className="space-y-5 px-5 py-5">
           <p className="text-sm leading-relaxed text-[#56635b]">
-            Esta ação criará transações estimadas para <strong>todas as regras recorrentes ativas de {natureLabel}</strong> com vencimentos entre {formatDate(startDate)} e {formatDate(endDate)}. Vencimentos posteriores continuam projetados e ciclos já gerados não serão duplicados.
+            Confirme a criação somente desta ocorrência. Ela será registrada como estimativa e continuará pendente para pagamento ou recebimento.
           </p>
+          <div className="rounded-md bg-[#f7f9f8] px-4 py-3">
+            <p className="text-sm font-semibold text-[#34423a]">{projection.description}</p>
+            <p className="mt-1 text-xs text-[#77817b]">{formatDate(projection.dueDate)}</p>
+            <p className="mt-2 text-sm font-semibold text-[#287c68]">{formatCurrency(Number(projection.amount))}</p>
+          </div>
           {errorMessage && <p role="alert" className="text-xs text-[#b45f50]">{errorMessage}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} disabled={isSubmitting} className="h-9 rounded-md border border-[#dfe5e1] px-3 text-xs font-medium text-[#56635b] hover:bg-[#f5f7f6]">Cancelar</button>
             <button type="button" onClick={onConfirm} disabled={isSubmitting} className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60">
-              {isSubmitting ? 'Gerando...' : 'Confirmar geração'}
+              {isSubmitting ? 'Gerando...' : 'Gerar esta transação'}
             </button>
           </div>
         </div>

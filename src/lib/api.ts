@@ -5,6 +5,7 @@ import type {
   ApiRecurringTransaction,
   ApiRecurringTransactionCreateRequest,
   ApiRecurringTransactionEstimateRequest,
+  ApiRecurringTransactionOccurrenceProcessRequest,
   ApiRecurringTransactionProcessRequest,
   ApiRecurringTransactionProjection,
   ApiRecurringTransactionRuleRequest,
@@ -286,6 +287,16 @@ export function processRecurringTransactions(
   payload: ApiRecurringTransactionProcessRequest,
 ): Promise<ApiRecurringTransactionProjection[]> {
   return fetchAPI<ApiRecurringTransactionProjection[]>('/recurring-transactions/process', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function processRecurringTransactionOccurrence(
+  ruleId: string,
+  payload: ApiRecurringTransactionOccurrenceProcessRequest,
+): Promise<ApiRecurringTransactionProjection> {
+  return fetchAPI<ApiRecurringTransactionProjection>(`/recurring-transactions/${ruleId}/process`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
