@@ -77,9 +77,11 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
 
   const transactions = getTransactionsForView(data?.transactions ?? [], view);
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const virtualProjections = (projectionsQuery.data ?? []).filter(
-    (projection) => projection.transactionId === null && projection.nature === recurringNature,
-  );
+  const virtualProjections = isAccountView
+    ? (projectionsQuery.data ?? []).filter(
+        (projection) => projection.transactionId === null && projection.nature === recurringNature,
+      )
+    : [];
   const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
   const activeRuleIds = new Set(
     (recurringRulesQuery.data ?? []).filter((rule) => rule.isActive).map((rule) => rule.id),
@@ -396,7 +398,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           </div>
           <div className="flex items-center justify-between border-t border-[#edf0ee] px-5 py-3 text-[11px] text-[#929b96] sm:px-6">
             <span>
-              Exibindo {matchingRows.length} itens: {matchingRows.filter((row) => row.kind === 'transaction').length} transações e {matchingRows.filter((row) => row.kind === 'projection').length} previsões
+              {isAccountView
+                ? `Exibindo ${matchingRows.length} itens: ${matchingRows.filter((row) => row.kind === 'transaction').length} transações e ${matchingRows.filter((row) => row.kind === 'projection').length} previsões`
+                : `Exibindo ${matchingRows.length} transações`}
             </span>
             <span className="hidden items-center gap-1.5 sm:flex"><span className={`h-1.5 w-1.5 rounded-full ${view.iconTone.replace('text-', 'bg-')}`} />Dados sincronizados</span>
           </div>

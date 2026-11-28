@@ -20,7 +20,7 @@ import type {
 } from '@/types/api';
 import type { Transaction, TransactionListResponse } from '@/types/transaction';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = 'http://localhost:8001/api';
 
 export async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {

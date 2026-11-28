@@ -84,6 +84,10 @@ export const transactionViews: Record<TransactionViewKey, TransactionView> = {
 
 export function getTransactionsForView(transactions: Transaction[], view: TransactionView) {
   return transactions
-    .filter((transaction) => transaction.type === view.type && transaction.status === view.status)
+    .filter((transaction) =>
+      transaction.type === view.type &&
+      transaction.status === view.status &&
+      (view.status !== 'paid' || !transaction.isEstimated),
+    )
     .sort((first, second) => second.date.localeCompare(first.date));
 }

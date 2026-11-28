@@ -60,6 +60,11 @@ Todas as dependências estão instaladas no `package.json`.
 - **Status visuais**: Ícones coloridos para status (pago, pendente, atrasado)
 - **Indicadores de tipo**: Receitas em verde, despesas em vermelho
 
+### Contas
+
+- **A pagar e a receber**: Exibem transações pendentes e previsões recorrentes.
+- **Pagas e recebidas**: Exibem somente transações concluídas, sem previsões ou estimativas.
+
 ### Cadastros
 
 - **Contas**: Criação e edição de contas bancárias, carteiras e cartões; contas podem ser desativadas sem perder o histórico de transações.
