@@ -2,6 +2,7 @@ import type {
   ApiAccount,
   ApiBusinessPartner,
   ApiCategory,
+  ApiCreditCardInvoice,
   ApiRecurringTransaction,
   ApiRecurringTransactionCreateRequest,
   ApiRecurringTransactionEstimateRequest,
@@ -72,6 +73,21 @@ export function replaceAccount(id: string, payload: AccountRequest): Promise<Api
 
 export function deactivateAccount(id: string): Promise<void> {
   return fetchAPI<void>(`/accounts/${id}`, { method: 'DELETE' });
+}
+
+export function fetchCreditCardInvoices(): Promise<ApiCreditCardInvoice[]> {
+  return fetchAPI<ApiCreditCardInvoice[]>('/credit-card-invoices');
+}
+
+export function payCreditCardInvoice(id: string, clearingDate: string): Promise<void> {
+  return fetchAPI<void>(`/credit-card-invoices/${id}/pay`, {
+    method: 'POST',
+    body: JSON.stringify({ clearingDate }),
+  });
+}
+
+export function reopenCreditCardInvoice(id: string): Promise<void> {
+  return fetchAPI<void>(`/credit-card-invoices/${id}/reopen`, { method: 'POST' });
 }
 
 export function createCategory(payload: CategoryRequest): Promise<ApiCategory> {

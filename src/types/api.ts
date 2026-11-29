@@ -149,6 +149,17 @@ export interface ApiAccount {
   accountData: ApiAccountData;
 }
 
+export interface ApiCreditCardInvoice {
+  id: string;
+  accountId: string;
+  closingDate: string;
+  dueDate: string;
+  status: 'OPEN' | 'PAID';
+  totalAmount: string | number;
+  pendingAmount: string | number;
+  transactionIds: string[];
+}
+
 export interface TransactionRequest {
   transactionDate: string;
   nature: ApiTransactionNature;

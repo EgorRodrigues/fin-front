@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   ArrowUpFromLine,
   Check,
+  CreditCard,
   LayoutDashboard,
   Menu,
   Repeat2,
@@ -23,6 +24,7 @@ const primaryLinks = [
   { label: 'Visão geral', href: '/', icon: LayoutDashboard },
   { label: 'Transações', href: '/#transactions', icon: ArrowLeftRight },
   { label: 'Recorrências', href: '/recorrencias', icon: Repeat2 },
+  { label: 'Cartões de crédito', href: '/cartoes', icon: CreditCard },
   { label: 'Cadastros', href: '/cadastros', icon: Settings2 },
   { label: 'Catálogo de ícones', href: '/documentacao/icones', icon: Shapes },
 ] satisfies { label: string; href: string; icon: LucideIcon }[];
@@ -47,6 +49,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ? 'Cadastros'
         : pathname === '/recorrencias'
           ? 'Recorrências'
+        : pathname === '/cartoes'
+          ? 'Cartões de crédito'
         : pathname === '/documentacao/icones'
           ? 'Catálogo de ícones'
           : 'Financy'

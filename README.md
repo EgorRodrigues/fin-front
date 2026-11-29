@@ -65,6 +65,16 @@ Todas as dependências estão instaladas no `package.json`.
 - **A pagar e a receber**: Exibem transações pendentes e previsões recorrentes.
 - **Pagas e recebidas**: Exibem somente transações concluídas, sem previsões ou estimativas.
 
+### Cartões de crédito
+
+- Consulte compras e faturas separadas pelo cartão selecionado na transação, incluindo o histórico de cartões inativos.
+- Compras no dia do fechamento entram na fatura seguinte; o vencimento é o primeiro dia de vencimento após o fechamento. Meses sem o dia configurado usam o último dia do mês.
+- Estornos reduzem a fatura e estimativas precisam receber um valor real antes do pagamento.
+- O pagamento marca compras pendentes como concluídas sem debitar outra conta. Faturas pagas devem ser reabertas antes de alterar suas compras.
+- As datas das faturas existentes são inicializadas com a configuração atual do cartão e preservadas em alterações posteriores. Essas faturas começam em aberto, preservando pagamentos individuais já registrados.
+
+Para habilitar as faturas, faça backup do banco, interrompa as escritas e execute `uv run alembic upgrade head` no diretório do backend. Depois, reinicie a API.
+
 ### Cadastros
 
 - **Contas**: Criação e edição de contas bancárias, carteiras e cartões; contas podem ser desativadas sem perder o histórico de transações.

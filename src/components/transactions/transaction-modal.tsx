@@ -22,6 +22,9 @@ interface TransactionModalProps {
   categories: ApiCategory[];
   businessPartners: ApiBusinessPartner[];
   transaction?: Transaction;
+  initialAccountId?: string;
+  initialTransactionType?: TransactionRequest['transactionType'];
+  lockAccountAndType?: boolean;
   onClose: () => void;
   onSubmit: (payload: TransactionCreateRequest) => Promise<void>;
 }
@@ -55,6 +58,9 @@ export function TransactionModal({
   categories,
   businessPartners,
   transaction,
+  initialAccountId,
+  initialTransactionType,
+  lockAccountAndType = false,
   onClose,
   onSubmit,
 }: TransactionModalProps) {
@@ -62,8 +68,8 @@ export function TransactionModal({
   const [merchantOrSource, setMerchantOrSource] = useState(transaction?.merchantOrSource ?? '');
   const [businessPartnerId, setBusinessPartnerId] = useState(transaction?.businessPartnerId ?? '');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
-  const [accountId, setAccountId] = useState(transaction?.accountId ?? accounts[0]?.id ?? '');
-  const [transactionType, setTransactionType] = useState<TransactionRequest['transactionType']>(transaction?.transactionType ?? 'PIX');
+  const [accountId, setAccountId] = useState(transaction?.accountId ?? initialAccountId ?? accounts[0]?.id ?? '');
+  const [transactionType, setTransactionType] = useState<TransactionRequest['transactionType']>(transaction?.transactionType ?? initialTransactionType ?? 'PIX');
   const [date, setDate] = useState(transaction?.date.slice(0, 10) ?? localDateValue());
   const [dueDate, setDueDate] = useState(transaction?.dueDate?.slice(0, 10) ?? '');
   const [clearingDate, setClearingDate] = useState(transaction?.clearingDate?.slice(0, 10) ?? localDateValue());
@@ -289,13 +295,13 @@ export function TransactionModal({
                 </label>
                 <label className={labelClassName}>
                   Tipo de transação
-                  <select className={fieldClassName} value={transactionType} onChange={(event) => setTransactionType(event.target.value as TransactionRequest['transactionType'])}>
+                  <select className={fieldClassName} value={transactionType} disabled={lockAccountAndType} onChange={(event) => setTransactionType(event.target.value as TransactionRequest['transactionType'])}>
                     {transactionTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
                 <label className={labelClassName}>
                   Conta
-                  <select className={fieldClassName} value={accountId} onChange={(event) => setAccountId(event.target.value)} required>
+                  <select className={fieldClassName} value={accountId} disabled={lockAccountAndType} onChange={(event) => setAccountId(event.target.value)} required>
                     <option value="" disabled>Selecione uma conta</option>
                     {transaction && !hasCurrentAccountOption && <option value={transaction.accountId}>Conta atual (inativa)</option>}
                     {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
