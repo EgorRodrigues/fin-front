@@ -1,4 +1,5 @@
 import { ArrowDownToLine, ArrowUpFromLine, Check, Clock3, type LucideIcon } from 'lucide-react';
+import type { ApiAccount, ApiRecurringTransactionProjection } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 
 export type TransactionViewKey = 'payables' | 'paid' | 'receivables' | 'received';
@@ -82,12 +83,30 @@ export const transactionViews: Record<TransactionViewKey, TransactionView> = {
   },
 };
 
-export function getTransactionsForView(transactions: Transaction[], view: TransactionView) {
+export function getCreditCardAccountIds(accounts: ApiAccount[]) {
+  return new Set(accounts.filter((account) => account.accountData.accountType === 'CREDIT_CARD').map((account) => account.id));
+}
+
+export function getTransactionsForView(transactions: Transaction[], view: TransactionView, creditCardAccountIds: ReadonlySet<string>) {
   return transactions
     .filter((transaction) =>
       transaction.type === view.type &&
       transaction.status === view.status &&
+      !creditCardAccountIds.has(transaction.accountId) &&
       (view.status !== 'paid' || !transaction.isEstimated),
     )
     .sort((first, second) => second.date.localeCompare(first.date));
+}
+
+export function getVirtualProjectionsForView(
+  projections: ApiRecurringTransactionProjection[],
+  view: TransactionView,
+  creditCardAccountIds: ReadonlySet<string>,
+) {
+  const nature = view.type === 'income' ? 'INFLOW' : 'OUTFLOW';
+  return projections.filter((projection) =>
+    projection.transactionId === null &&
+    projection.nature === nature &&
+    !creditCardAccountIds.has(projection.accountId),
+  );
 }

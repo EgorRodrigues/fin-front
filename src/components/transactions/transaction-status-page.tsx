@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { actualizeTransaction, createTransaction, deleteTransaction, fetchRecurringProjections, fetchRecurringTransactions, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactionOccurrence, replaceTransaction } from '@/lib/api';
+import { actualizeTransaction, createTransaction, deleteTransaction, fetchAPI, fetchRecurringProjections, fetchRecurringTransactions, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactionOccurrence, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { getTransactionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
-import type { ApiRecurringTransactionProjection, TransactionCreateRequest } from '@/types/api';
+import { getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
+import type { ApiAccount, ApiRecurringTransactionProjection, TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { getNext30DaysMaterializationRange, getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import { TransactionModal } from './transaction-modal';
@@ -51,6 +51,10 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryKey: ['transactions'],
     queryFn: fetchTransactions,
   });
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: () => fetchAPI<ApiAccount[]>('/accounts'),
+  });
   const {
     data: options,
     isLoading: isOptionsLoading,
@@ -61,7 +65,6 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryFn: fetchTransactionOptions,
   });
   const forecastRange = getRecurringForecastRange();
-  const recurringNature = view.type === 'income' ? 'INFLOW' : 'OUTFLOW';
   const recurringNatureLabel = view.type === 'income' ? 'receitas' : 'despesas';
   const materializationBounds = getNext30DaysMaterializationRange();
   const isAccountView = viewKey === 'payables' || viewKey === 'receivables';
@@ -76,12 +79,12 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     enabled: isAccountView,
   });
 
-  const transactions = getTransactionsForView(data?.transactions ?? [], view);
+  const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
+  const hasAccounts = accountsQuery.data !== undefined;
+  const transactions = hasAccounts ? getTransactionsForView(data?.transactions ?? [], view, creditCardAccountIds) : [];
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const virtualProjections = isAccountView
-    ? (projectionsQuery.data ?? []).filter(
-        (projection) => projection.transactionId === null && projection.nature === recurringNature,
-      )
+  const virtualProjections = isAccountView && hasAccounts
+    ? getVirtualProjectionsForView(projectionsQuery.data ?? [], view, creditCardAccountIds)
     : [];
   const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
   const activeRuleIds = new Set(
@@ -201,13 +204,13 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           <div className="flex items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 py-2.5 text-xs font-medium text-[#606d65]">
             <ViewIcon size={15} className={view.iconTone} />
             {view.amountLabel}
-            <span className={`font-semibold ${view.amountTone}`}>{isLoading ? '...' : formatCurrency(totalAmount)}</span>
+            <span className={`font-semibold ${view.amountTone}`}>{isLoading || !hasAccounts ? '...' : formatCurrency(totalAmount)}</span>
           </div>
           {isAccountView && (
             <div className="flex items-center gap-2 rounded-md border border-[#f0e5cd] bg-[#fffaf0] px-3 py-2.5 text-xs font-medium text-[#8b6a30]">
               <CalendarDays size={15} />
               Previsões de {recurringNatureLabel}
-              <span className="font-semibold">{projectionsQuery.isLoading ? '...' : formatCurrency(virtualForecastTotal)}</span>
+              <span className="font-semibold">{projectionsQuery.isLoading || !hasAccounts ? '...' : formatCurrency(virtualForecastTotal)}</span>
             </div>
           )}
           {view.status === 'pending' && (
@@ -240,13 +243,14 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         />
       </div>
 
-      {(error || optionsError || (isAccountView && (projectionsQuery.error || recurringRulesQuery.error))) && (
+      {(error || accountsQuery.error || optionsError || (isAccountView && (projectionsQuery.error || recurringRulesQuery.error))) && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-sm text-[#9d5143]">
           <span>Não foi possível carregar os dados necessários. Verifique a conexão com o servidor.</span>
           <button
             className="font-semibold underline underline-offset-2"
             onClick={() => void Promise.all([
               refetch(),
+              accountsQuery.refetch(),
               refetchOptions(),
               ...(isAccountView ? [projectionsQuery.refetch(), recurringRulesQuery.refetch()] : []),
             ])}
@@ -256,11 +260,11 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         </div>
       )}
 
-      {isLoading || (isAccountView && (projectionsQuery.isLoading || recurringRulesQuery.isLoading)) ? (
+      {isLoading || accountsQuery.isLoading || (isAccountView && (projectionsQuery.isLoading || recurringRulesQuery.isLoading)) ? (
         <div className="space-y-3 rounded-lg border border-[#e6e9e7] bg-white p-5">
           {[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded bg-[#f4f6f5]" />)}
         </div>
-      ) : matchingRows.length === 0 ? (
+      ) : !hasAccounts ? null : matchingRows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-[#e6e9e7] bg-white p-12 text-center">
           <span className={`grid h-10 w-10 place-items-center rounded-full ${view.tone} ${view.iconTone}`}><ViewIcon size={18} /></span>
           <p className="mt-3 text-sm font-medium text-[#48574e]">{search ? 'Nenhum resultado encontrado' : view.emptyTitle}</p>

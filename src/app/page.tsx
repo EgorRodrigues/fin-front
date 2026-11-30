@@ -3,10 +3,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { fetchRecurringProjections, fetchTransactions } from '@/lib/api';
+import { fetchAPI, fetchRecurringProjections, fetchTransactions } from '@/lib/api';
+import type { ApiAccount } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { getTransactionsForView, transactionViews } from '@/lib/transaction-views';
+import { getCreditCardAccountIds, getTransactionsForView, transactionViews } from '@/lib/transaction-views';
 import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import {
   ArrowDownLeft,
@@ -84,6 +85,10 @@ export default function HomePage() {
     queryKey: ['transactions'],
     queryFn: fetchTransactions,
   });
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: () => fetchAPI<ApiAccount[]>('/accounts'),
+  });
   const forecastRange = getRecurringForecastRange();
   const recurringProjectionsQuery = useQuery({
     queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
@@ -91,6 +96,7 @@ export default function HomePage() {
   });
 
   const transactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
+  const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
   const totalIncome = transactions.filter((transaction) => transaction.type === 'income')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense')
@@ -195,19 +201,26 @@ export default function HomePage() {
 
           <section aria-label="Atalhos de contas" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {(Object.entries(transactionViews) as [keyof typeof transactionViews, (typeof transactionViews)[keyof typeof transactionViews]][]).map(([key, view]) => {
-              const viewTransactions = getTransactionsForView(transactions, view);
+              const viewTransactions = getTransactionsForView(transactions, view, creditCardAccountIds);
+              const shortcutsUnavailable = isLoading || accountsQuery.data === undefined;
               const ViewIcon = view.icon;
               return (
                 <Link key={key} href={view.href} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-[#e6e9e7] bg-white px-4 py-3.5 transition-colors hover:border-[#cad9d0] hover:bg-[#fcfdfc]">
                   <span className="flex min-w-0 items-center gap-3">
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}><ViewIcon size={17} /></span>
-                    <span className="min-w-0"><span className="block truncate text-xs font-semibold text-[#34423a]">{view.title}</span><span className="mt-1 block text-[10px] text-[#89938d]">{isLoading ? 'Carregando...' : `${viewTransactions.length} registros`}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-xs font-semibold text-[#34423a]">{view.title}</span><span className="mt-1 block text-[10px] text-[#89938d]">{isLoading || accountsQuery.isLoading ? 'Carregando...' : shortcutsUnavailable ? 'Indisponível' : `${viewTransactions.length} registros`}</span></span>
                   </span>
-                  <span className={`shrink-0 text-xs font-semibold ${view.amountTone}`}>{isLoading ? '--' : formatCurrency(viewTransactions.reduce((sum, transaction) => sum + transaction.amount, 0))}</span>
+                  <span className={`shrink-0 text-xs font-semibold ${view.amountTone}`}>{shortcutsUnavailable ? '--' : formatCurrency(viewTransactions.reduce((sum, transaction) => sum + transaction.amount, 0))}</span>
                 </Link>
               );
             })}
           </section>
+          {accountsQuery.error && (
+            <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-xs text-[#9d5143]">
+              <span>Não foi possível carregar as contas para atualizar os atalhos.</span>
+              <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void accountsQuery.refetch()}>Tentar novamente</button>
+            </div>
+          )}
 
           <section aria-label="Previsão de receitas e despesas recorrentes" className="mt-5 rounded-lg border border-[#e6e9e7] bg-white p-5 shadow-[0_2px_8px_rgba(26,43,37,0.03)] sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">

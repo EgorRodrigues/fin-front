@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews } from '../src/lib/transaction-views.ts';
+
+const cardIds = getCreditCardAccountIds([
+  { id: 'active-card', isActive: true, accountData: { accountType: 'CREDIT_CARD' } },
+  { id: 'inactive-card', isActive: false, accountData: { accountType: 'CREDIT_CARD' } },
+  { id: 'bank', isActive: true, accountData: { accountType: 'BANK_ACCOUNT' } },
+]);
+
+test('as quatro listagens excluem cartões ativos e inativos pelo vínculo da conta', () => {
+  for (const view of Object.values(transactionViews)) {
+    const base = { type: view.type, status: view.status, isEstimated: false, date: '2026-01-01' };
+    const transactions = [
+      { ...base, id: 'bank', accountId: 'bank', transactionType: 'PIX' },
+      { ...base, id: 'card', accountId: 'active-card', transactionType: 'CREDIT_CARD' },
+      { ...base, id: 'recurring-card', accountId: 'inactive-card', transactionType: 'BOLETO' },
+    ];
+    assert.deepEqual(getTransactionsForView(transactions, view, cardIds).map((transaction) => transaction.id), ['bank']);
+  }
+});
+
+test('estimativas em contas não vinculadas a cartão continuam apenas nas listagens pendentes', () => {
+  const transaction = { type: 'expense', status: 'pending', isEstimated: true, date: '2026-01-01', accountId: 'bank' };
+  assert.equal(getTransactionsForView([transaction], transactionViews.payables, cardIds).length, 1);
+  assert.equal(getTransactionsForView([{ ...transaction, status: 'paid' }], transactionViews.paid, cardIds).length, 0);
+});
+
+test('previsões virtuais de cartões não aparecem nas contas a pagar ou receber', () => {
+  for (const [view, nature] of [[transactionViews.payables, 'OUTFLOW'], [transactionViews.receivables, 'INFLOW']]) {
+    const projections = [
+      { accountId: 'bank', nature, transactionId: null },
+      { accountId: 'inactive-card', nature, transactionId: null },
+      { accountId: 'bank', nature, transactionId: 'existing' },
+    ];
+    assert.deepEqual(getVirtualProjectionsForView(projections, view, cardIds), [projections[0]]);
+  }
+});
