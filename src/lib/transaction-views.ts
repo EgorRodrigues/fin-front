@@ -98,6 +98,10 @@ export function getTransactionsForView(transactions: Transaction[], view: Transa
     .sort((first, second) => second.date.localeCompare(first.date));
 }
 
+export function compareTransactionViewDates(first: string, second: string, view: TransactionView) {
+  return view.status === 'pending' ? first.localeCompare(second) : second.localeCompare(first);
+}
+
 export function getVirtualProjectionsForView(
   projections: ApiRecurringTransactionProjection[],
   view: TransactionView,

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { actualizeTransaction, createTransaction, deleteTransaction, fetchAPI, fetchRecurringProjections, fetchRecurringTransactions, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactionOccurrence, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
+import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
 import type { ApiAccount, ApiRecurringTransactionProjection, TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { getNext30DaysMaterializationRange, getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
@@ -103,7 +103,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
       date: projection.dueDate,
       searchableText: `${projection.description} ${options?.categories.find((category) => category.id === projection.categoryId)?.categoryData.name ?? ''}`,
     })),
-  ].sort((first, second) => second.date.localeCompare(first.date));
+  ].sort((first, second) => compareTransactionViewDates(first.date, second.date, view));
   const searchValue = search.trim().toLocaleLowerCase('pt-BR');
   const matchingRows = accountRows.filter((row) =>
     row.searchableText.toLocaleLowerCase('pt-BR').includes(searchValue),

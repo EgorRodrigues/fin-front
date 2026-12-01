@@ -103,7 +103,7 @@ export default function HomePage() {
   const allTransactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
   const transactions = useMemo(() => getTransactionsInPeriod(allTransactions, period), [allTransactions, period]);
   const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
-  const totalIncome = transactions.filter((transaction) => transaction.type === 'income')
+  const totalIncome = transactions.filter((transaction) => transaction.type === 'income' && transaction.status === 'paid')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense')
     .reduce((sum, transaction) => sum + transaction.amount, 0);

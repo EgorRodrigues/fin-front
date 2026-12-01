@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews } from '../src/lib/transaction-views.ts';
+import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews } from '../src/lib/transaction-views.ts';
 
 const cardIds = getCreditCardAccountIds([
   { id: 'active-card', isActive: true, accountData: { accountType: 'CREDIT_CARD' } },
@@ -34,5 +34,23 @@ test('previsões virtuais de cartões não aparecem nas contas a pagar ou recebe
       { accountId: 'bank', nature, transactionId: 'existing' },
     ];
     assert.deepEqual(getVirtualProjectionsForView(projections, view, cardIds), [projections[0]]);
+  }
+});
+
+test('listagens pendentes ordenam transações e previsões pela menor data e concluídas pela maior', () => {
+  const rows = [
+    { kind: 'transaction', date: '2026-03-10' },
+    { kind: 'projection', date: '2026-02-10' },
+    { kind: 'transaction', date: '2026-01-10' },
+    { kind: 'projection', date: '2026-02-10' },
+  ];
+
+  for (const [view, expected] of [
+    [transactionViews.payables, [rows[2], rows[1], rows[3], rows[0]]],
+    [transactionViews.receivables, [rows[2], rows[1], rows[3], rows[0]]],
+    [transactionViews.paid, [rows[0], rows[1], rows[3], rows[2]]],
+    [transactionViews.received, [rows[0], rows[1], rows[3], rows[2]]],
+  ]) {
+    assert.deepEqual([...rows].sort((first, second) => compareTransactionViewDates(first.date, second.date, view)), expected);
   }
 });

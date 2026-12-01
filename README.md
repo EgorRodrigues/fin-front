@@ -63,8 +63,8 @@ Todas as dependências estão instaladas no `package.json`.
 
 ### Contas
 
-- **A pagar e a receber**: Exibem transações pendentes e previsões recorrentes.
-- **Pagas e recebidas**: Exibem somente transações concluídas, sem previsões ou estimativas.
+- **A pagar e a receber**: Exibem transações pendentes e previsões recorrentes, da menor data para a maior.
+- **Pagas e recebidas**: Exibem somente transações concluídas, sem previsões ou estimativas, da maior data para a menor.
 - Transações e previsões vinculadas a cartões de crédito, inclusive inativos, não aparecem nessas listagens nem nos totais dos atalhos de contas.
 
 ### Cartões de crédito
