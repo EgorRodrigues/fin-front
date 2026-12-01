@@ -9,6 +9,7 @@ import type { Transaction } from '@/types/transaction';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { getCreditCardAccountIds, getTransactionsForView, transactionViews } from '@/lib/transaction-views';
 import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
+import { getLastMonthsPeriod, getMonthlyDashboardData, getTransactionsInPeriod } from '@/lib/dashboard-period';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -81,6 +82,10 @@ function StatCard({
 export default function HomePage() {
   const [search, setSearch] = useState('');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
+  const [periodChoice, setPeriodChoice] = useState('6');
+  const [period, setPeriod] = useState(() => getLastMonthsPeriod(6));
+  const [customStart, setCustomStart] = useState(period.startDate);
+  const [customEnd, setCustomEnd] = useState(period.endDate);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['transactions'],
     queryFn: fetchTransactions,
@@ -95,7 +100,8 @@ export default function HomePage() {
     queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
   });
 
-  const transactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
+  const allTransactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
+  const transactions = useMemo(() => getTransactionsInPeriod(allTransactions, period), [allTransactions, period]);
   const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
   const totalIncome = transactions.filter((transaction) => transaction.type === 'income')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -103,30 +109,13 @@ export default function HomePage() {
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const balance = totalIncome - totalExpenses;
   const savingsRate = totalIncome > 0 ? Math.max(0, (balance / totalIncome) * 100) : 0;
-  const monthlyData = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: 6 }, (_, index) => {
-      const monthDate = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-      const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
-      const monthTransactions = transactions.filter((transaction) => {
-        const date = new Date(`${transaction.date.slice(0, 10)}T00:00:00`);
-        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
-      });
-      return {
-        month: new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(monthDate).replace('.', ''),
-        Receitas: monthTransactions.filter((transaction) => transaction.type === 'income')
-          .reduce((sum, transaction) => sum + transaction.amount, 0),
-        Despesas: monthTransactions.filter((transaction) => transaction.type === 'expense')
-          .reduce((sum, transaction) => sum + transaction.amount, 0),
-      };
-    });
-  }, [transactions]);
+  const monthlyData = useMemo(() => getMonthlyDashboardData(transactions, period), [transactions, period]);
   const recurringForecastData = useMemo(() => {
     const start = new Date(`${forecastRange.startDate}T00:00:00`);
     return Array.from({ length: 6 }, (_, index) => {
       const monthDate = new Date(start.getFullYear(), start.getMonth() + index, 1);
       const monthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}`;
-      const monthTransactions = transactions.filter((transaction) => {
+      const monthTransactions = allTransactions.filter((transaction) => {
         const date = new Date(`${transaction.date.slice(0, 10)}T00:00:00`);
         return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === monthKey;
       });
@@ -147,7 +136,7 @@ export default function HomePage() {
           .reduce((sum, projection) => sum + Number(projection.amount), 0),
       };
     });
-  }, [forecastRange.startDate, recurringProjectionsQuery.data, transactions]);
+  }, [forecastRange.startDate, recurringProjectionsQuery.data, allTransactions]);
 
   const expenseCategories = useMemo(() => {
     const totals = new Map<string, number>();
@@ -177,13 +166,53 @@ export default function HomePage() {
                 <Search size={15} />
                 <input aria-label="Buscar transações" placeholder="Buscar transações..." className="w-36 bg-transparent text-xs text-[#34423a] outline-none placeholder:text-[#a2aaa6]" value={search} onChange={(event) => setSearch(event.target.value)} />
               </label>
-              <div className="flex h-9 items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 text-xs font-medium text-[#606d65]">
+              <label className="flex h-9 items-center gap-2 rounded-md border border-[#e4e9e6] bg-white px-3 text-xs font-medium text-[#606d65]">
                 <CalendarDays size={15} className="text-[#87918c]" />
-                Últimos 6 meses
-                <ChevronDown size={13} className="ml-1 text-[#a0a8a3]" />
-              </div>
+                <select
+                  aria-label="Período do painel"
+                  className="bg-transparent outline-none"
+                  value={periodChoice}
+                  onChange={(event) => {
+                    const choice = event.target.value;
+                    setPeriodChoice(choice);
+                    if (choice !== 'custom') {
+                      const nextPeriod = getLastMonthsPeriod(Number(choice));
+                      setPeriod(nextPeriod);
+                      setCustomStart(nextPeriod.startDate);
+                      setCustomEnd(nextPeriod.endDate);
+                    }
+                  }}
+                >
+                  <option value="1">Último mês</option>
+                  <option value="3">Últimos 3 meses</option>
+                  <option value="6">Últimos 6 meses</option>
+                  <option value="9">Últimos 9 meses</option>
+                  <option value="12">Últimos 12 meses</option>
+                  <option value="custom">Período personalizado</option>
+                </select>
+              </label>
             </div>
           </div>
+
+          <p className="mb-5 text-xs text-[#77817d]">Os períodos em meses incluem o mês atual completo. A previsão e os atalhos de contas não são filtrados.</p>
+
+          {periodChoice === 'custom' && (
+            <form className="mb-5 flex flex-wrap items-end gap-3 rounded-md border border-[#e4e9e6] bg-white p-3" onSubmit={(event) => {
+              event.preventDefault();
+              if (customStart && customEnd && customStart <= customEnd) {
+                setPeriod({ startDate: customStart, endDate: customEnd });
+              }
+            }}>
+              <label className="text-xs font-medium text-[#606d65]">Data inicial
+                <input type="date" required min="0001-01-01" max={customEnd || '9999-12-31'} value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#e4e9e6] px-2 text-sm" />
+              </label>
+              <label className="text-xs font-medium text-[#606d65]">Data final
+                <input type="date" required min={customStart || '0001-01-01'} max="9999-12-31" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} className="mt-1 block h-9 rounded-md border border-[#e4e9e6] px-2 text-sm" />
+              </label>
+              <button type="submit" className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white hover:bg-[#216855]">Aplicar</button>
+              <span className="self-center text-xs text-[#77817d]">Período aplicado: {formatDate(period.startDate)} a {formatDate(period.endDate)}</span>
+            </form>
+          )}
 
           {error && (
             <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-4 py-3 text-sm text-[#9d5143]">
@@ -201,7 +230,7 @@ export default function HomePage() {
 
           <section aria-label="Atalhos de contas" className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {(Object.entries(transactionViews) as [keyof typeof transactionViews, (typeof transactionViews)[keyof typeof transactionViews]][]).map(([key, view]) => {
-              const viewTransactions = getTransactionsForView(transactions, view, creditCardAccountIds);
+              const viewTransactions = getTransactionsForView(allTransactions, view, creditCardAccountIds);
               const shortcutsUnavailable = isLoading || accountsQuery.data === undefined;
               const ViewIcon = view.icon;
               return (
@@ -266,7 +295,7 @@ export default function HomePage() {
           <section id="reports" className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)]">
             <article className="rounded-lg border border-[#e6e9e7] bg-white p-5 shadow-[0_2px_8px_rgba(26,43,37,0.03)] sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><h2 className="text-[15px] font-semibold text-[#26342e]">Fluxo financeiro</h2><p className="mt-1 text-xs text-[#89938d]">Entradas e saídas por mês</p></div>
+                <div><h2 className="text-[15px] font-semibold text-[#26342e]">Fluxo financeiro</h2><p className="mt-1 text-xs text-[#89938d]">Entradas e saídas por mês no período selecionado</p></div>
                 <div className="flex items-center gap-4 pt-1 text-[11px] text-[#758078]"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#287c68]" />Receitas</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#e7a64a]" />Despesas</span></div>
               </div>
               <div className="mt-5 h-[250px] w-full" aria-label="Gráfico mensal de receitas e despesas">
@@ -328,7 +357,7 @@ export default function HomePage() {
             {isLoading ? (
               <div className="space-y-3 p-5">{[0, 1, 2, 3].map((item) => <div key={item} className="h-12 animate-pulse rounded bg-[#f4f6f5]" />)}</div>
             ) : recentTransactions.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-5 py-12 text-center"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#f0f4f1] text-[#7a8c80]"><ArrowLeftRight size={18} /></span><p className="mt-3 text-sm font-medium text-[#48574e]">{transactions.length ? 'Nenhum resultado encontrado' : 'Nenhuma transação registrada'}</p><p className="mt-1 text-xs text-[#929b96]">{transactions.length ? 'Tente buscar por outra descrição ou categoria.' : 'As movimentações aparecerão aqui quando forem registradas.'}</p></div>
+              <div className="flex flex-col items-center justify-center px-5 py-12 text-center"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#f0f4f1] text-[#7a8c80]"><ArrowLeftRight size={18} /></span><p className="mt-3 text-sm font-medium text-[#48574e]">{transactions.length ? 'Nenhum resultado encontrado' : 'Nenhuma transação no período'}</p><p className="mt-1 text-xs text-[#929b96]">{transactions.length ? 'Tente buscar por outra descrição ou categoria.' : 'Selecione outro período para consultar suas movimentações.'}</p></div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[680px] text-left">
@@ -350,7 +379,7 @@ export default function HomePage() {
                 </table>
               </div>
             )}
-            {!isLoading && transactions.length > 0 && <div className="flex items-center justify-between border-t border-[#edf0ee] px-5 py-3 text-[11px] text-[#929b96] sm:px-6"><span>Exibindo {recentTransactions.length} de {search ? matchingTransactions.length : data?.total ?? transactions.length} transações</span><span className="hidden items-center gap-1.5 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#5d9c78]" /> Dados sincronizados</span></div>}
+            {!isLoading && transactions.length > 0 && <div className="flex items-center justify-between border-t border-[#edf0ee] px-5 py-3 text-[11px] text-[#929b96] sm:px-6"><span>Exibindo {recentTransactions.length} de {matchingTransactions.length} transações</span><span className="hidden items-center gap-1.5 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#5d9c78]" /> Dados sincronizados</span></div>}
           </section>
 
           <footer className="flex flex-wrap items-center justify-between gap-2 py-6 text-[10px] text-[#9aa39e]"><span>Financy · Gestão financeira pessoal</span><span>Seus dados, em perspectiva.</span></footer>

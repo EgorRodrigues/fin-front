@@ -55,6 +55,7 @@ Todas as dependências estão instaladas no `package.json`.
 
 ### Dashboard Financeiro
 
+- **Período**: Escolha 1, 3, 6, 9 ou 12 meses completos, incluindo o mês atual, ou aplique datas inicial e final personalizadas (inclusive). O filtro afeta o resumo, o fluxo financeiro, as categorias e as transações recentes; os atalhos de contas e a previsão dos próximos seis meses permanecem independentes.
 - **Resumo das transações**: Saldo atual, receitas totais e despesas totais
 - **Tabela de transações**: Lista com descrição, categoria, data, valor e status
 - **Status visuais**: Ícones coloridos para status (pago, pendente, atrasado)
