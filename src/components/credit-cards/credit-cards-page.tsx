@@ -57,7 +57,7 @@ export function CreditCardsPage() {
   const selectedCard = cards.find((card) => card.id === selectedId) ?? cards[0];
   const invoices = (invoicesQuery.data ?? [])
     .filter((invoice) => invoice.accountId === selectedCard?.id)
-    .sort((a, b) => b.closingDate.localeCompare(a.closingDate));
+    .sort((a, b) => a.closingDate.localeCompare(b.closingDate));
   const transactions = new Map((transactionsQuery.data?.transactions ?? []).map((transaction) => [transaction.id, transaction]));
   const missingTransactions = invoices.some((invoice) => invoice.transactionIds.some((id) => !transactions.has(id)));
   const loadError = accountsQuery.error || transactionsQuery.error || optionsQuery.error || invoicesQuery.error;

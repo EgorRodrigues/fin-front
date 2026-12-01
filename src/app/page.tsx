@@ -82,8 +82,8 @@ function StatCard({
 export default function HomePage() {
   const [search, setSearch] = useState('');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
-  const [periodChoice, setPeriodChoice] = useState('6');
-  const [period, setPeriod] = useState(() => getLastMonthsPeriod(6));
+  const [periodChoice, setPeriodChoice] = useState('3');
+  const [period, setPeriod] = useState(() => getLastMonthsPeriod(3));
   const [customStart, setCustomStart] = useState(period.startDate);
   const [customEnd, setCustomEnd] = useState(period.endDate);
   const { data, isLoading, error, refetch } = useQuery({

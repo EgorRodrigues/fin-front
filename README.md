@@ -70,6 +70,7 @@ Todas as dependências estão instaladas no `package.json`.
 ### Cartões de crédito
 
 - Consulte compras e faturas separadas pelo cartão selecionado na transação, incluindo o histórico de cartões inativos.
+- As faturas são ordenadas pela data de fechamento, da mais antiga para a mais recente.
 - Compras no dia do fechamento entram na fatura seguinte; o vencimento é o primeiro dia de vencimento após o fechamento. Meses sem o dia configurado usam o último dia do mês.
 - Estornos reduzem a fatura e estimativas precisam receber um valor real antes do pagamento.
 - O pagamento marca compras pendentes como concluídas sem debitar outra conta. Faturas pagas devem ser reabertas antes de alterar suas compras.
