@@ -105,7 +105,7 @@ export default function HomePage() {
   const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
   const totalIncome = transactions.filter((transaction) => transaction.type === 'income' && transaction.status === 'paid')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
-  const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense')
+  const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense' && transaction.status === 'paid')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const balance = totalIncome - totalExpenses;
   const savingsRate = totalIncome > 0 ? Math.max(0, (balance / totalIncome) * 100) : 0;
