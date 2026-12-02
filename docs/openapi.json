@@ -350,6 +350,643 @@
         }
       }
     },
+    "/transactions/{transaction_id}/actualize": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Actualize Transaction",
+        "operationId": "actualize_transaction_transactions__transaction_id__actualize_post",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizeTransactionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers": {
+      "post": {
+        "tags": [
+          "transfers"
+        ],
+        "summary": "Create Transfer",
+        "operationId": "create_transfer_transfers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-card-invoices": {
+      "get": {
+        "tags": [
+          "credit-card-invoices"
+        ],
+        "summary": "List Invoices",
+        "operationId": "list_invoices_credit_card_invoices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Invoices Credit Card Invoices Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-card-invoices/{invoice_id}/pay": {
+      "post": {
+        "tags": [
+          "credit-card-invoices"
+        ],
+        "summary": "Pay Invoice",
+        "operationId": "pay_invoice_credit_card_invoices__invoice_id__pay_post",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayInvoiceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credit-card-invoices/{invoice_id}/reopen": {
+      "post": {
+        "tags": [
+          "credit-card-invoices"
+        ],
+        "summary": "Reopen Invoice",
+        "operationId": "reopen_invoice_credit_card_invoices__invoice_id__reopen_post",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions": {
+      "post": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Create Recurring Transaction",
+        "operationId": "create_recurring_transaction_recurring_transactions_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTransactionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "List Recurring Transactions",
+        "operationId": "list_recurring_transactions_recurring_transactions_get",
+        "parameters": [
+          {
+            "name": "activeOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Activeonly"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringTransactionResponse"
+                  },
+                  "title": "Response List Recurring Transactions Recurring Transactions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions/{rule_id}/estimate": {
+      "put": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Update Recurring Transaction Estimate",
+        "operationId": "update_recurring_transaction_estimate_recurring_transactions__rule_id__estimate_put",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTransactionEstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions/projections": {
+      "get": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Project Recurring Transactions",
+        "operationId": "project_recurring_transactions_recurring_transactions_projections_get",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Startdate"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Enddate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringTransactionProjectionResponse"
+                  },
+                  "title": "Response Project Recurring Transactions Recurring Transactions Projections Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions/process": {
+      "post": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Process Recurring Transactions",
+        "operationId": "process_recurring_transactions_recurring_transactions_process_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTransactionProcessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringTransactionProjectionResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Process Recurring Transactions Recurring Transactions Process Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions/{rule_id}/process": {
+      "post": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Process Recurring Transaction Occurrence",
+        "operationId": "process_recurring_transaction_occurrence_recurring_transactions__rule_id__process_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTransactionOccurrenceProcessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringTransactionProjectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recurring-transactions/{rule_id}": {
+      "get": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Get Recurring Transaction",
+        "operationId": "get_recurring_transaction_recurring_transactions__rule_id__get",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Update Recurring Transaction",
+        "operationId": "update_recurring_transaction_recurring_transactions__rule_id__put",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringTransactionUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringTransactionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recurring-transactions"
+        ],
+        "summary": "Deactivate Recurring Transaction",
+        "operationId": "deactivate_recurring_transaction_recurring_transactions__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/categories": {
       "post": {
         "tags": [
@@ -536,10 +1173,7 @@
     "/accounts": {
       "get": {
         "tags": [
-          "accounts",
-          "accounts",
-          "categories",
-          "transactions"
+          "accounts"
         ],
         "summary": "List Accounts",
         "operationId": "list_accounts_accounts_get",
@@ -562,10 +1196,7 @@
       },
       "post": {
         "tags": [
-          "accounts",
-          "accounts",
-          "categories",
-          "transactions"
+          "accounts"
         ],
         "summary": "Create Account",
         "operationId": "create_account_accounts_post",
@@ -625,10 +1256,7 @@
     "/accounts/{account_id}": {
       "put": {
         "tags": [
-          "accounts",
-          "accounts",
-          "categories",
-          "transactions"
+          "accounts"
         ],
         "summary": "Replace Account",
         "operationId": "replace_account_accounts__account_id__put",
@@ -698,10 +1326,7 @@
       },
       "delete": {
         "tags": [
-          "accounts",
-          "accounts",
-          "categories",
-          "transactions"
+          "accounts"
         ],
         "summary": "Deactivate Account",
         "operationId": "deactivate_account_accounts__account_id__delete",
@@ -1076,6 +1701,28 @@
         ],
         "title": "AccountResponse"
       },
+      "ActualizeTransactionRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "ActualizeTransactionRequest"
+      },
       "BankAccountRequest": {
         "properties": {
           "name": {
@@ -1430,6 +2077,546 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InvoiceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Accountid"
+          },
+          "closingDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Closingdate"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Duedate"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID"
+            ],
+            "title": "Status"
+          },
+          "totalAmount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Totalamount"
+          },
+          "pendingAmount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pendingamount"
+          },
+          "transactionIds": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Transactionids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "accountId",
+          "closingDate",
+          "dueDate",
+          "status",
+          "totalAmount",
+          "pendingAmount",
+          "transactionIds"
+        ],
+        "title": "InvoiceResponse"
+      },
+      "PayInvoiceRequest": {
+        "properties": {
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sourceaccountid"
+          },
+          "clearingDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Clearingdate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sourceAccountId",
+          "clearingDate"
+        ],
+        "title": "PayInvoiceRequest"
+      },
+      "RecurringTransactionCreateRequest": {
+        "properties": {
+          "nature": {
+            "type": "string",
+            "enum": [
+              "INFLOW",
+              "OUTFLOW"
+            ],
+            "title": "Nature",
+            "default": "OUTFLOW"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Accountid"
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoryid"
+          },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
+          "firstCycle": {
+            "type": "string",
+            "format": "date",
+            "title": "Firstcycle"
+          },
+          "endCycle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endcycle"
+          },
+          "dueDay": {
+            "type": "integer",
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Dueday"
+          },
+          "estimatedAmount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Estimatedamount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "accountId",
+          "firstCycle",
+          "dueDay",
+          "estimatedAmount"
+        ],
+        "title": "RecurringTransactionCreateRequest"
+      },
+      "RecurringTransactionData": {
+        "properties": {
+          "nature": {
+            "type": "string",
+            "enum": [
+              "INFLOW",
+              "OUTFLOW"
+            ],
+            "title": "Nature",
+            "default": "OUTFLOW"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Accountid"
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoryid"
+          },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
+          "firstCycle": {
+            "type": "string",
+            "format": "date",
+            "title": "Firstcycle"
+          },
+          "endCycle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endcycle"
+          },
+          "dueDay": {
+            "type": "integer",
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Dueday"
+          },
+          "estimatedAmount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Estimatedamount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "accountId",
+          "firstCycle",
+          "dueDay",
+          "estimatedAmount"
+        ],
+        "title": "RecurringTransactionData"
+      },
+      "RecurringTransactionEstimateRequest": {
+        "properties": {
+          "estimatedAmount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Estimatedamount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estimatedAmount"
+        ],
+        "title": "RecurringTransactionEstimateRequest"
+      },
+      "RecurringTransactionOccurrenceProcessRequest": {
+        "properties": {
+          "recurrenceCycle": {
+            "type": "string",
+            "format": "date",
+            "title": "Recurrencecycle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recurrenceCycle"
+        ],
+        "title": "RecurringTransactionOccurrenceProcessRequest"
+      },
+      "RecurringTransactionProcessRequest": {
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Startdate"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Enddate"
+          },
+          "nature": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INFLOW",
+                  "OUTFLOW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "startDate",
+          "endDate"
+        ],
+        "title": "RecurringTransactionProcessRequest"
+      },
+      "RecurringTransactionProjectionResponse": {
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Ruleid"
+          },
+          "recurrenceCycle": {
+            "type": "string",
+            "format": "date",
+            "title": "Recurrencecycle"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Duedate"
+          },
+          "nature": {
+            "type": "string",
+            "enum": [
+              "INFLOW",
+              "OUTFLOW"
+            ],
+            "title": "Nature"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Accountid"
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoryid"
+          },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount"
+          },
+          "isEstimated": {
+            "type": "boolean",
+            "title": "Isestimated"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "transactionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactionid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ruleId",
+          "recurrenceCycle",
+          "dueDate",
+          "nature",
+          "description",
+          "accountId",
+          "categoryId",
+          "businessPartnerId",
+          "amount",
+          "isEstimated",
+          "status",
+          "transactionId"
+        ],
+        "title": "RecurringTransactionProjectionResponse"
+      },
+      "RecurringTransactionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "recurringTransactionData": {
+            "$ref": "#/components/schemas/RecurringTransactionData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "isActive",
+          "createdAt",
+          "recurringTransactionData"
+        ],
+        "title": "RecurringTransactionResponse"
+      },
+      "RecurringTransactionUpdateRequest": {
+        "properties": {
+          "nature": {
+            "type": "string",
+            "enum": [
+              "INFLOW",
+              "OUTFLOW"
+            ],
+            "title": "Nature",
+            "default": "OUTFLOW"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Accountid"
+          },
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoryid"
+          },
+          "businessPartnerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Businesspartnerid"
+          },
+          "firstCycle": {
+            "type": "string",
+            "format": "date",
+            "title": "Firstcycle"
+          },
+          "endCycle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endcycle"
+          },
+          "dueDay": {
+            "type": "integer",
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Dueday"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "accountId",
+          "firstCycle",
+          "dueDay"
+        ],
+        "title": "RecurringTransactionUpdateRequest"
       },
       "TransactionCreateRequest": {
         "properties": {
@@ -1961,6 +3148,47 @@
             "format": "date-time",
             "title": "Createdat"
           },
+          "transferId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transferid"
+          },
+          "recurringRuleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurringruleid"
+          },
+          "recurrenceCycle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recurrencecycle"
+          },
+          "isEstimated": {
+            "type": "boolean",
+            "title": "Isestimated",
+            "default": false
+          },
           "transactionData": {
             "$ref": "#/components/schemas/TransactionRequest"
           }
@@ -2210,6 +3438,80 @@
           "amount"
         ],
         "title": "TransactionUpdateRequest"
+      },
+      "TransferRequest": {
+        "properties": {
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sourceaccountid"
+          },
+          "destinationAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Destinationaccountid"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Amount"
+          },
+          "transactionDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Transactiondate"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 250
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sourceAccountId",
+          "destinationAccountId",
+          "amount",
+          "transactionDate"
+        ],
+        "title": "TransferRequest"
+      },
+      "TransferResponse": {
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Transferid"
+          },
+          "sourceTransaction": {
+            "$ref": "#/components/schemas/TransactionResponse"
+          },
+          "destinationTransaction": {
+            "$ref": "#/components/schemas/TransactionResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transferId",
+          "sourceTransaction",
+          "destinationTransaction"
+        ],
+        "title": "TransferResponse"
       },
       "ValidationError": {
         "properties": {

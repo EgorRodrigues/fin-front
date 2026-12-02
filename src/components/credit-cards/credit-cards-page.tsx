@@ -42,6 +42,7 @@ export function CreditCardsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [paymentDate, setPaymentDate] = useState(() => toLocalDateString(new Date()));
+  const [paymentAccountId, setPaymentAccountId] = useState('');
   const [operationError, setOperationError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const queryClient = useQueryClient();
@@ -54,6 +55,7 @@ export function CreditCardsPage() {
     refetchOnMount: 'always',
   });
   const cards = (accountsQuery.data ?? []).filter((account) => account.accountData.accountType === 'CREDIT_CARD');
+  const paymentAccounts = (accountsQuery.data ?? []).filter((account) => account.isActive && account.accountData.accountType === 'BANK_ACCOUNT');
   const selectedCard = cards.find((card) => card.id === selectedId) ?? cards[0];
   const invoices = (invoicesQuery.data ?? [])
     .filter((invoice) => invoice.accountId === selectedCard?.id)
@@ -66,6 +68,7 @@ export function CreditCardsPage() {
   function openDialog(next: Dialog) {
     setOperationError('');
     setPaymentDate(toLocalDateString(new Date()));
+    setPaymentAccountId('');
     setDialog(next);
   }
 
@@ -94,7 +97,7 @@ export function CreditCardsPage() {
     setIsSubmitting(true);
     setOperationError('');
     try {
-      if (dialog.kind === 'pay') await payCreditCardInvoice(dialog.invoice.id, paymentDate);
+      if (dialog.kind === 'pay') await payCreditCardInvoice(dialog.invoice.id, paymentDate, paymentAccountId);
       else if (dialog.kind === 'reopen') await reopenCreditCardInvoice(dialog.invoice.id);
       else if (dialog.kind === 'delete') await deleteTransaction(dialog.transaction.id);
       else if (dialog.kind === 'actualize' && amount !== undefined) await actualizeTransaction(dialog.transaction.id, amount);
@@ -173,11 +176,12 @@ export function CreditCardsPage() {
                       <p className="mt-1 text-xs text-[#818c85]">Fechamento: {formatDate(invoice.closingDate)} · {invoice.status === 'PAID' ? 'Paga' : 'Em aberto'}</p>
                       <p className="mt-2 text-sm font-semibold text-[#287c68]">{formatCurrency(Number(invoice.totalAmount))} <span className="text-xs font-normal text-[#818c85]">· Pendente: {formatCurrency(Number(invoice.pendingAmount))}</span></p>
                     </div>
-                    <button type="button" className={buttonClass} disabled={missingTransactions || (invoice.status === 'OPEN' && (hasEstimated || items.length === 0))} onClick={() => openDialog({ kind: invoice.status === 'PAID' ? 'reopen' : 'pay', invoice })}>
+                    <button type="button" className={buttonClass} disabled={missingTransactions || (invoice.status === 'OPEN' && (hasEstimated || items.length === 0 || Number(invoice.pendingAmount) <= 0))} onClick={() => openDialog({ kind: invoice.status === 'PAID' ? 'reopen' : 'pay', invoice })}>
                       {invoice.status === 'PAID' ? 'Reabrir fatura' : 'Pagar fatura'}
                     </button>
                   </div>
                   {hasEstimated && invoice.status === 'OPEN' && <p className="px-5 pb-3 text-xs text-[#aa7932]">Informe os valores reais das estimativas antes de pagar.</p>}
+                  {invoice.status === 'OPEN' && Number(invoice.pendingAmount) <= 0 && <p className="px-5 pb-3 text-xs text-[#aa7932]">A fatura precisa ter saldo pendente positivo para ser paga.</p>}
                   {items.length === 0 && <p className="px-5 pb-3 text-xs text-[#818c85]">Esta fatura não possui transações.</p>}
                   <div className="overflow-x-auto border-t border-[#edf0ee]">
                     <table className="w-full min-w-[650px] text-left text-xs">
@@ -227,12 +231,21 @@ export function CreditCardsPage() {
         <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14201a]/45 p-4">
           <section role="dialog" aria-modal="true" aria-labelledby="invoice-dialog-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
             <h2 id="invoice-dialog-title" className="text-base font-semibold text-[#26342e]">{dialog.kind === 'pay' ? 'Pagar fatura?' : 'Reabrir fatura?'}</h2>
-            <p className="mt-2 text-sm text-[#77817b]">{dialog.kind === 'pay' ? 'As compras pendentes serão marcadas como pagas, sem débito em outra conta.' : 'Os pagamentos registrados ao pagar esta fatura serão desfeitos; pagamentos anteriores serão preservados.'}</p>
-            {dialog.kind === 'pay' && <label className="mt-4 block text-xs font-medium text-[#56635b]">Data do pagamento<input type="date" required value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-[#dfe5e1] px-3 text-sm" /></label>}
+            <p className="mt-2 text-sm text-[#77817b]">{dialog.kind === 'pay' ? `O saldo pendente de ${formatCurrency(Number(dialog.invoice.pendingAmount))} será transferido da conta bancária para o cartão.` : 'A transferência deste pagamento será excluída e as compras quitadas por ele voltarão a ficar pendentes; pagamentos anteriores serão preservados.'}</p>
+            {dialog.kind === 'pay' && <>
+              <label className="mt-4 block text-xs font-medium text-[#56635b]">Conta bancária de origem
+                <select required value={paymentAccountId} onChange={(event) => setPaymentAccountId(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-[#dfe5e1] bg-white px-3 text-sm">
+                  <option value="">Selecione uma conta</option>
+                  {paymentAccounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
+                </select>
+              </label>
+              {paymentAccounts.length === 0 && <p role="alert" className="mt-2 text-xs text-[#b45f50]">Cadastre uma conta bancária ativa para pagar a fatura.</p>}
+              <label className="mt-4 block text-xs font-medium text-[#56635b]">Data do pagamento<input type="date" required value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-[#dfe5e1] px-3 text-sm" /></label>
+            </>}
             {operationError && <p role="alert" className="mt-4 text-xs text-[#b45f50]">{operationError}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className={buttonClass} disabled={isSubmitting} onClick={() => setDialog(null)}>Cancelar</button>
-              <button type="button" className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60" disabled={isSubmitting || (dialog.kind === 'pay' && !paymentDate)} onClick={() => void submitOperation()}>{isSubmitting ? 'Salvando...' : 'Confirmar'}</button>
+              <button type="button" className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60" disabled={isSubmitting || (dialog.kind === 'pay' && (!paymentDate || !paymentAccountId))} onClick={() => void submitOperation()}>{isSubmitting ? 'Salvando...' : 'Confirmar'}</button>
             </div>
           </section>
         </div>

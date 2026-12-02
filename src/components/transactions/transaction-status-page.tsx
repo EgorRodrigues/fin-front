@@ -339,6 +339,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                       <td className="px-4 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
                       <td className="px-6 py-3.5">
                         <div className="flex justify-end gap-1.5">
+                          {transaction.transferId ? (
+                            <span className="text-[10px] text-[#929b96]">Transferência vinculada</span>
+                          ) : <>
                           {!transaction.isEstimated && (
                             <button
                               type="button"
@@ -393,6 +396,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                           >
                             <Trash2 size={13} /> Excluir
                           </button>
+                          </>}
                         </div>
                       </td>
                     </tr>

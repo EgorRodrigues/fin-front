@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { fetchAPI, fetchRecurringProjections, fetchTransactions } from '@/lib/api';
 import type { ApiAccount } from '@/types/api';
@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { getCreditCardAccountIds, getTransactionsForView, transactionViews } from '@/lib/transaction-views';
 import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import { getLastMonthsPeriod, getMonthlyDashboardData, getTransactionsInPeriod } from '@/lib/dashboard-period';
+import { TransferModal } from '@/components/transactions/transfer-modal';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -80,6 +81,8 @@ function StatCard({
 }
 
 export default function HomePage() {
+  const queryClient = useQueryClient();
+  const [showTransferModal, setShowTransferModal] = useState(false);
   const [search, setSearch] = useState('');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
   const [periodChoice, setPeriodChoice] = useState('3');
@@ -351,6 +354,7 @@ export default function HomePage() {
                 <p className="mt-1 text-xs text-[#89938d]">Últimas movimentações da sua conta</p>
               </div>
               <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setShowTransferModal(true)} disabled={accountsQuery.data === undefined} className="flex h-8 items-center gap-1.5 rounded-md bg-[#287c68] px-3 text-xs font-semibold text-white hover:bg-[#216b5a] disabled:opacity-60"><ArrowLeftRight size={13} /> Nova transferência</button>
                 {matchingTransactions.length > 6 && <button onClick={() => setShowAllTransactions(!showAllTransactions)} className="flex h-8 items-center gap-1.5 rounded-md border border-[#e4e9e6] px-3 text-xs font-medium text-[#56645c] hover:bg-[#f8faf8]">{showAllTransactions ? 'Ver menos' : 'Ver todas'}<ChevronDown size={13} className={showAllTransactions ? 'rotate-180' : ''} /></button>}
               </div>
             </div>
@@ -382,6 +386,16 @@ export default function HomePage() {
             {!isLoading && transactions.length > 0 && <div className="flex items-center justify-between border-t border-[#edf0ee] px-5 py-3 text-[11px] text-[#929b96] sm:px-6"><span>Exibindo {recentTransactions.length} de {matchingTransactions.length} transações</span><span className="hidden items-center gap-1.5 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#5d9c78]" /> Dados sincronizados</span></div>}
           </section>
 
+          {showTransferModal && accountsQuery.data && (
+            <TransferModal
+              accounts={accountsQuery.data.filter((account) => account.isActive)}
+              onClose={() => setShowTransferModal(false)}
+              onCreated={async () => {
+                await queryClient.invalidateQueries({ queryKey: ['transactions'] });
+                setShowTransferModal(false);
+              }}
+            />
+          )}
           <footer className="flex flex-wrap items-center justify-between gap-2 py-6 text-[10px] text-[#9aa39e]"><span>Financy · Gestão financeira pessoal</span><span>Seus dados, em perspectiva.</span></footer>
     </main>
   );

@@ -30,10 +30,25 @@ export interface ApiTransaction {
   id: string;
   status: ApiTransactionStatus;
   createdAt: string;
+  transferId: string | null;
   recurringRuleId: string | null;
   recurrenceCycle: string | null;
   isEstimated: boolean;
   transactionData: ApiTransactionData;
+}
+
+export interface TransferCreateRequest {
+  sourceAccountId: string;
+  destinationAccountId: string;
+  amount: string;
+  transactionDate: string;
+  description?: string;
+}
+
+export interface TransferResponse {
+  transferId: string;
+  sourceTransaction: ApiTransaction;
+  destinationTransaction: ApiTransaction;
 }
 
 export interface ApiRecurringTransactionData {

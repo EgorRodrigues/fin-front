@@ -18,6 +18,8 @@ import type {
   TransactionCreateRequest,
   TransactionPatchRequest,
   TransactionRequest,
+  TransferCreateRequest,
+  TransferResponse,
 } from '@/types/api';
 import type { Transaction, TransactionListResponse } from '@/types/transaction';
 
@@ -79,10 +81,17 @@ export function fetchCreditCardInvoices(): Promise<ApiCreditCardInvoice[]> {
   return fetchAPI<ApiCreditCardInvoice[]>('/credit-card-invoices');
 }
 
-export function payCreditCardInvoice(id: string, clearingDate: string): Promise<void> {
-  return fetchAPI<void>(`/credit-card-invoices/${id}/pay`, {
+export function payCreditCardInvoice(id: string, clearingDate: string, sourceAccountId: string): Promise<ApiCreditCardInvoice> {
+  return fetchAPI<ApiCreditCardInvoice>(`/credit-card-invoices/${id}/pay`, {
     method: 'POST',
-    body: JSON.stringify({ clearingDate }),
+    body: JSON.stringify({ clearingDate, sourceAccountId }),
+  });
+}
+
+export function createTransfer(payload: TransferCreateRequest): Promise<TransferResponse> {
+  return fetchAPI<TransferResponse>('/transfers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
   });
 }
 
@@ -174,6 +183,7 @@ function normalizeTransaction(
     installmentId: data.installmentId ?? null,
     isRefund: data.isRefund ?? false,
     originalTransactionId: data.originalTransactionId ?? null,
+    transferId: transaction.transferId ?? null,
     recurringRuleId: transaction.recurringRuleId,
     recurrenceCycle: transaction.recurrenceCycle,
     isEstimated: transaction.isEstimated,
@@ -318,4 +328,4 @@ export function processRecurringTransactionOccurrence(
   });
 }
 
-export { Transaction, TransactionListResponse };
+export type { Transaction, TransactionListResponse };
