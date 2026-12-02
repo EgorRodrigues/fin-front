@@ -101,11 +101,11 @@ export default function HomePage() {
   });
 
   const allTransactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
-  const transactions = useMemo(() => getTransactionsInPeriod(allTransactions, period), [allTransactions, period]);
+  const transactions = useMemo(() => getTransactionsInPeriod(allTransactions, period), [allTransactions, period]).filter((transaction) => transaction.transactionType != 'CREDIT_CARD');
   const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
   const totalIncome = transactions.filter((transaction) => transaction.type === 'income' && transaction.status === 'paid')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
-  const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense' && transaction.status === 'paid')
+  const totalExpenses = transactions.filter((transaction) => transaction.type === 'expense')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
   const balance = totalIncome - totalExpenses;
   const savingsRate = totalIncome > 0 ? Math.max(0, (balance / totalIncome) * 100) : 0;
