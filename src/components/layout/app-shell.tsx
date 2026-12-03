@@ -14,6 +14,7 @@ import {
   Repeat2,
   Settings2,
   Shapes,
+  TrendingUp,
   Wallet,
   X,
   type LucideIcon,
@@ -22,6 +23,7 @@ import { transactionViews, type TransactionViewKey } from '@/lib/transaction-vie
 
 const primaryLinks = [
   { label: 'Visão geral', href: '/', icon: LayoutDashboard },
+  { label: 'Previsão financeira', href: '/previsao', icon: TrendingUp },
   { label: 'Transações', href: '/#transactions', icon: ArrowLeftRight },
   { label: 'Recorrências', href: '/recorrencias', icon: Repeat2 },
   { label: 'Cartões de crédito', href: '/cartoes', icon: CreditCard },
@@ -45,6 +47,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pageTitle = activeView?.title ?? (
     pathname === '/'
       ? 'Visão geral'
+      : pathname === '/previsao'
+        ? 'Previsão financeira'
       : pathname === '/cadastros'
         ? 'Cadastros'
         : pathname === '/recorrencias'

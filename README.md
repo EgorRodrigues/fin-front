@@ -61,6 +61,14 @@ Todas as dependências estão instaladas no `package.json`.
 - **Status visuais**: Ícones coloridos para status (pago, pendente, atrasado)
 - **Indicadores de tipo**: Receitas em verde, despesas em vermelho
 
+### Previsão financeira
+
+- Acesse **Previsão financeira** para visualizar entradas, saídas e saldo (entradas menos saídas), diários ou acumulados, no mês atual, nos próximos 3, 6, 9 ou 12 meses (incluindo o mês atual), ou em um intervalo personalizado inclusivo de até 118 meses.
+- Transações concluídas usam a data de liquidação, pendentes usam o vencimento e, na ausência destes, usa-se a data da transação. Transações falhas e estornadas são excluídas.
+- Faturas abertas contribuem com o saldo pendente no vencimento; seus lançamentos não são somados novamente. Faturas pagas são representadas pelo pagamento registrado. Transferências entre contas não alteram o fluxo.
+- Recorrências não materializadas são estimativas, sem duplicar as já registradas. Para recorrências de cartão ainda não registradas, o vencimento é estimado usando a configuração atual do cartão e a data de vencimento da fatura existente com o mesmo fechamento; ciclos históricos alterados podem resultar em outra fatura.
+- O resultado é a diferença entre entradas e saídas do período, sem saldo inicial.
+
 ### Contas
 
 - **A pagar e a receber**: Exibem transações pendentes e previsões recorrentes, da menor data para a maior.
