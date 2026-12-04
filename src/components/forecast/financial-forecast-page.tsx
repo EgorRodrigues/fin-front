@@ -10,6 +10,12 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import type { ApiAccount } from '@/types/api';
 
 const fieldClass = 'h-10 rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a]';
+const series = [
+  { key: 'income', label: 'Entradas', color: '#287c68' },
+  { key: 'expense', label: 'Saídas', color: '#d77867' },
+  { key: 'balance', label: 'Saldo', color: '#4d81bd' },
+] as const;
+type SeriesKey = typeof series[number]['key'];
 
 export function FinancialForecastPage() {
   const [period, setPeriod] = useState(() => getForecastPeriod(1));
@@ -18,6 +24,7 @@ export function FinancialForecastPage() {
   const [customEnd, setCustomEnd] = useState(period.endDate);
   const [periodError, setPeriodError] = useState('');
   const [mode, setMode] = useState<'daily' | 'accumulated'>('daily');
+  const [selectedSeries, setSelectedSeries] = useState<SeriesKey[] | null>(null);
   const projectionStart = getProjectionStart(period.startDate);
   const transactions = useQuery({ queryKey: ['transactions'], queryFn: fetchTransactions });
   const accounts = useQuery({ queryKey: ['accounts'], queryFn: () => fetchAPI<ApiAccount[]>('/accounts') });
@@ -110,7 +117,27 @@ export function FinancialForecastPage() {
                 <button type="button" aria-pressed={mode === 'accumulated'} onClick={() => setMode('accumulated')} className={`rounded-md px-3 py-2 text-xs font-medium ${mode === 'accumulated' ? 'bg-[#eaf3ef] text-[#287c68]' : 'text-[#77817d]'}`}>Acumulada</button>
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#758078]"><span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#287c68]" />Entradas</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#d77867]" />Saídas</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#4d81bd]" />Saldo</span></div>
+            <div role="group" aria-label="Linhas visíveis no gráfico" className="mt-4 flex flex-wrap gap-2 text-xs">
+              {series.map(({ key, label, color }) => {
+                const visible = selectedSeries === null || selectedSeries.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={visible}
+                    onClick={() => setSelectedSeries((current) => {
+                      if (current === null) return [key];
+                      const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
+                      return next.length ? next : null;
+                    })}
+                    className={`rounded-md border px-3 py-2 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287c68] ${visible ? 'border-[#dfe5e1] text-[#48574e]' : 'border-transparent text-[#9ba49e] line-through'}`}
+                  >
+                    <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color, opacity: visible ? 1 : 0.4 }} />{label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-[#89938d]">Clique em uma legenda para isolá-la; selecione outras para compará-las. Desmarque todas para exibir tudo novamente.</p>
             <div className="mt-5 h-[320px] w-full" aria-label={`Gráfico de entradas, saídas e saldo ${mode === 'daily' ? 'diários' : 'acumulados'}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={points} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
@@ -118,9 +145,9 @@ export function FinancialForecastPage() {
                   <XAxis dataKey="date" minTickGap={35} tickFormatter={(value: string) => value.slice(5).split('-').reverse().join('/')} tick={{ fill: '#929b96', fontSize: 10 }} />
                   <YAxis width={65} domain={['auto', 'auto']} tickFormatter={(value: number) => value.toLocaleString('pt-BR', { notation: 'compact' })} tick={{ fill: '#929b96', fontSize: 10 }} />
                   <Tooltip labelFormatter={(value) => formatDate(String(value))} formatter={(value) => formatCurrency(Number(value))} contentStyle={{ border: '1px solid #e6e9e7', borderRadius: 7, fontSize: 12 }} />
-                  <Line type="linear" dataKey={mode === 'daily' ? 'income' : 'accumulatedIncome'} name="Entradas" stroke="#287c68" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />
-                  <Line type="linear" dataKey={mode === 'daily' ? 'expense' : 'accumulatedExpense'} name="Saídas" stroke="#d77867" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />
-                  <Line type="linear" dataKey={mode === 'daily' ? 'balance' : 'accumulatedBalance'} name="Saldo" stroke="#4d81bd" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />
+                  {(selectedSeries === null || selectedSeries.includes('income')) && <Line type="linear" dataKey={mode === 'daily' ? 'income' : 'accumulatedIncome'} name="Entradas" stroke="#287c68" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />}
+                  {(selectedSeries === null || selectedSeries.includes('expense')) && <Line type="linear" dataKey={mode === 'daily' ? 'expense' : 'accumulatedExpense'} name="Saídas" stroke="#d77867" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />}
+                  {(selectedSeries === null || selectedSeries.includes('balance')) && <Line type="linear" dataKey={mode === 'daily' ? 'balance' : 'accumulatedBalance'} name="Saldo" stroke="#4d81bd" strokeWidth={2} dot={points.length === 1} isAnimationActive={false} />}
                 </LineChart>
               </ResponsiveContainer>
             </div>

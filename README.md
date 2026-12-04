@@ -64,6 +64,7 @@ Todas as dependências estão instaladas no `package.json`.
 ### Previsão financeira
 
 - Acesse **Previsão financeira** para visualizar entradas, saídas e saldo (entradas menos saídas), diários ou acumulados, no mês atual, nos próximos 3, 6, 9 ou 12 meses (incluindo o mês atual), ou em um intervalo personalizado inclusivo de até 118 meses.
+- Clique em uma legenda para isolar sua linha e selecione outras para compará-las; desmarque todas para voltar a mostrar as três.
 - Transações concluídas usam a data de liquidação, pendentes usam o vencimento e, na ausência destes, usa-se a data da transação. Transações falhas e estornadas são excluídas.
 - Faturas abertas contribuem com o saldo pendente no vencimento; seus lançamentos não são somados novamente. Faturas pagas são representadas pelo pagamento registrado. Transferências entre contas não alteram o fluxo.
 - Recorrências não materializadas são estimativas, sem duplicar as já registradas. Para recorrências de cartão ainda não registradas, o vencimento é estimado usando a configuração atual do cartão e a data de vencimento da fatura existente com o mesmo fechamento; ciclos históricos alterados podem resultar em outra fatura.
