@@ -13,6 +13,9 @@ import {
   updateRecurringTransactionEstimate,
 } from '@/lib/api';
 import type {
+  ApiAccount,
+  ApiBusinessPartner,
+  ApiCategory,
   ApiRecurringTransaction,
   ApiRecurringTransactionCreateRequest,
   ApiRecurringTransactionEstimateRequest,
@@ -21,6 +24,7 @@ import type {
 } from '@/types/api';
 import { formatCurrency } from '@/lib/utils';
 import { getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
+import { RegistrationModal, type RegistrationEntity } from '@/components/management/registration-modal';
 
 type DialogState =
   | { mode: 'create' }
@@ -415,6 +419,13 @@ function RuleFormDialog({
   const [endCycle, setEndCycle] = useState(ruleData?.endCycle?.slice(0, 7) ?? '');
   const [dueDay, setDueDay] = useState(String(ruleData?.dueDay ?? 1));
   const [estimatedAmount, setEstimatedAmount] = useState('');
+  const [registrationDialog, setRegistrationDialog] = useState<RegistrationEntity | null>(null);
+  const [createdAccounts, setCreatedAccounts] = useState<ApiAccount[]>([]);
+  const [createdCategories, setCreatedCategories] = useState<ApiCategory[]>([]);
+  const [createdBusinessPartners, setCreatedBusinessPartners] = useState<ApiBusinessPartner[]>([]);
+  const allAccounts = [...new Map([...accounts, ...createdAccounts].map((account) => [account.id, account])).values()];
+  const allCategories = [...new Map([...categories, ...createdCategories].map((category) => [category.id, category])).values()];
+  const allBusinessPartners = [...new Map([...businessPartners, ...createdBusinessPartners].map((partner) => [partner.id, partner])).values()];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -432,6 +443,7 @@ function RuleFormDialog({
   }
 
   return (
+    <>
     <Dialog title={title} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-6">
         <label className={labelClassName}>
@@ -458,32 +470,47 @@ function RuleFormDialog({
           <input required maxLength={250} value={description} onChange={(event) => setDescription(event.target.value)} className={inputClassName} />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClassName}>
-            Conta
-            <select required value={accountId} onChange={(event) => setAccountId(event.target.value)} className={inputClassName}>
-              <option value="">Selecione uma conta</option>
-              {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
-            </select>
-          </label>
-          <label className={labelClassName}>
-            Categoria (opcional)
-            <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClassName}>
-              <option value="">Sem categoria</option>
-              {categories.filter((category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH').map((category) => (
-                <option key={category.id} value={category.id}>{category.categoryData.name}</option>
+          <div className={labelClassName}>
+            <label htmlFor="recurring-account">Conta</label>
+            <div className="mt-1.5 flex gap-2">
+              <select id="recurring-account" required value={accountId} onChange={(event) => setAccountId(event.target.value)} className={`${inputClassName} mt-0! min-w-0 flex-1`}>
+                <option value="">Selecione uma conta</option>
+                {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
+              </select>
+              <button type="button" onClick={() => setRegistrationDialog('account')} aria-label="Cadastrar conta" title="Cadastrar conta" className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]">
+                <Plus size={18} />
+              </button>
+            </div>
+          </div>
+          <div className={labelClassName}>
+            <label htmlFor="recurring-category">Categoria (opcional)</label>
+            <div className="mt-1.5 flex gap-2">
+              <select id="recurring-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={`${inputClassName} mt-0! min-w-0 flex-1`}>
+                <option value="">Sem categoria</option>
+                {allCategories.filter((category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH').map((category) => (
+                  <option key={category.id} value={category.id}>{category.categoryData.name}</option>
+                ))}
+              </select>
+              <button type="button" onClick={() => setRegistrationDialog('category')} aria-label="Cadastrar categoria" title="Cadastrar categoria" className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]">
+                <Plus size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className={labelClassName}>
+          <label htmlFor="recurring-business-partner">{nature === 'INFLOW' ? 'Cliente' : 'Fornecedor'} (opcional)</label>
+          <div className="mt-1.5 flex gap-2">
+            <select id="recurring-business-partner" value={businessPartnerId} onChange={(event) => setBusinessPartnerId(event.target.value)} className={`${inputClassName} mt-0! min-w-0 flex-1`}>
+              <option value="">{nature === 'INFLOW' ? 'Sem cliente' : 'Sem fornecedor'}</option>
+              {allBusinessPartners.filter((partner) => partner.businessPartnerData.partnerType === (nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER')).map((partner) => (
+                <option key={partner.id} value={partner.id}>{partner.businessPartnerData.name}</option>
               ))}
             </select>
-          </label>
+            <button type="button" onClick={() => setRegistrationDialog('business-partner')} aria-label={`Cadastrar ${nature === 'INFLOW' ? 'cliente' : 'fornecedor'}`} title={`Cadastrar ${nature === 'INFLOW' ? 'cliente' : 'fornecedor'}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]">
+              <Plus size={18} />
+            </button>
+          </div>
         </div>
-        <label className={labelClassName}>
-          {nature === 'INFLOW' ? 'Cliente' : 'Fornecedor'} (opcional)
-          <select value={businessPartnerId} onChange={(event) => setBusinessPartnerId(event.target.value)} className={inputClassName}>
-            <option value="">{nature === 'INFLOW' ? 'Sem cliente' : 'Sem fornecedor'}</option>
-            {businessPartners.filter((partner) => partner.businessPartnerData.partnerType === (nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER')).map((partner) => (
-              <option key={partner.id} value={partner.id}>{partner.businessPartnerData.name}</option>
-            ))}
-          </select>
-        </label>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className={labelClassName}>
             Primeiro ciclo
@@ -507,12 +534,32 @@ function RuleFormDialog({
         {error && <p role="alert" className="text-xs text-[#b45f50]">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} disabled={isSubmitting} className={buttonClassName}>Cancelar</button>
-          <button type="submit" disabled={isSubmitting || accounts.length === 0} className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60">
+          <button type="submit" disabled={isSubmitting || allAccounts.length === 0} className="h-9 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white disabled:opacity-60">
             {isSubmitting ? 'Salvando...' : rule ? 'Salvar alterações' : 'Criar regra'}
           </button>
         </div>
       </form>
     </Dialog>
+      {registrationDialog && (
+        <RegistrationModal
+          entity={registrationDialog}
+          nature={nature}
+          onClose={() => setRegistrationDialog(null)}
+          onAccountCreated={(account) => {
+            setCreatedAccounts((current) => [...current, account]);
+            setAccountId(account.id);
+          }}
+          onCategoryCreated={(category) => {
+            setCreatedCategories((current) => [...current, category]);
+            setCategoryId(category.id);
+          }}
+          onBusinessPartnerCreated={(partner) => {
+            setCreatedBusinessPartners((current) => [...current, partner]);
+            setBusinessPartnerId(partner.id);
+          }}
+        />
+      )}
+    </>
   );
 }
 

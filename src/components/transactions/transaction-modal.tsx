@@ -2,23 +2,18 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
-import { createAccount, createBusinessPartner, createCategory } from '@/lib/api';
 import type {
-  AccountRequest,
   ApiAccount,
   ApiBusinessPartner,
   ApiBusinessPartnerType,
   ApiCategory,
-  BusinessPartnerRequest,
-  CategoryRequest,
   TransactionCreateRequest,
   TransactionRequest,
 } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency } from '@/lib/utils';
-import { ManagementFormModal } from '@/components/management/management-page';
+import { RegistrationModal, type RegistrationEntity } from '@/components/management/registration-modal';
 import { MoneyInput } from '@/components/ui/money-input';
 
 type ModalMode = 'create' | 'edit' | 'pay';
@@ -72,7 +67,6 @@ export function TransactionModal({
   onClose,
   onSubmit,
 }: TransactionModalProps) {
-  const queryClient = useQueryClient();
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [merchantOrSource, setMerchantOrSource] = useState(transaction?.merchantOrSource ?? '');
   const [businessPartnerId, setBusinessPartnerId] = useState(transaction?.businessPartnerId ?? '');
@@ -90,9 +84,7 @@ export function TransactionModal({
   const [totalAmount, setTotalAmount] = useState(amountValue(transaction?.totalAmount ?? 0));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [registrationDialog, setRegistrationDialog] = useState<'account' | 'category' | 'business-partner' | null>(null);
-  const [isCreatingRegistration, setIsCreatingRegistration] = useState(false);
-  const [registrationError, setRegistrationError] = useState('');
+  const [registrationDialog, setRegistrationDialog] = useState<RegistrationEntity | null>(null);
   const [createdAccounts, setCreatedAccounts] = useState<ApiAccount[]>([]);
   const [createdCategories, setCreatedCategories] = useState<ApiCategory[]>([]);
   const [createdBusinessPartners, setCreatedBusinessPartners] = useState<ApiBusinessPartner[]>([]);
@@ -137,56 +129,8 @@ export function TransactionModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSubmitting, registrationDialog, onClose]);
 
-  function openRegistration(entity: 'account' | 'category' | 'business-partner') {
-    setRegistrationError('');
+  function openRegistration(entity: RegistrationEntity) {
     setRegistrationDialog(entity);
-  }
-
-  async function saveRegistration(operation: () => Promise<void>) {
-    setRegistrationError('');
-    setIsCreatingRegistration(true);
-    try {
-      await operation();
-      setRegistrationDialog(null);
-    } catch (error) {
-      setRegistrationError(error instanceof Error ? error.message : 'Não foi possível criar o cadastro.');
-    } finally {
-      setIsCreatingRegistration(false);
-    }
-  }
-
-  function saveAccount(payload: AccountRequest) {
-    void saveRegistration(async () => {
-      const account = await createAccount(payload);
-      setCreatedAccounts((current) => [...current, account]);
-      setAccountId(account.id);
-      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
-    });
-  }
-
-  function saveCategory(payload: CategoryRequest) {
-    void saveRegistration(async () => {
-      const category = await createCategory(payload);
-      setCreatedCategories((current) => [...current, category]);
-      setCategoryId(category.id);
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
-    });
-  }
-
-  function saveBusinessPartner(payload: BusinessPartnerRequest) {
-    void saveRegistration(async () => {
-      const businessPartner = await createBusinessPartner(payload);
-      setCreatedBusinessPartners((current) => [
-        ...current.filter((partner) => partner.id !== businessPartner.id),
-        businessPartner,
-      ]);
-      setBusinessPartnerId(businessPartner.id);
-      setMerchantOrSource(businessPartner.businessPartnerData.name);
-      void queryClient.invalidateQueries({ queryKey: ['business-partners'] });
-      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
-    });
   }
 
   function updateAmounts(next: { amount?: string; interest?: string; fine?: string; discount?: string }) {
@@ -500,19 +444,26 @@ export function TransactionModal({
       </section>
     </div>
       {registrationDialog && (
-        <ManagementFormModal
-          dialog={{ entity: registrationDialog, mode: 'create' }}
-          isSubmitting={isCreatingRegistration}
-          errorMessage={registrationError}
-          initialBusinessPartnerType={businessPartnerType}
-          lockBusinessPartnerType
-          initialCategoryNature={nature}
-          onClose={() => {
-            if (!isCreatingRegistration) setRegistrationDialog(null);
+        <RegistrationModal
+          entity={registrationDialog}
+          nature={nature}
+          onClose={() => setRegistrationDialog(null)}
+          onAccountCreated={(account) => {
+            setCreatedAccounts((current) => [...current, account]);
+            setAccountId(account.id);
           }}
-          onSaveAccount={saveAccount}
-          onSaveCategory={saveCategory}
-          onSaveBusinessPartner={saveBusinessPartner}
+          onCategoryCreated={(category) => {
+            setCreatedCategories((current) => [...current, category]);
+            setCategoryId(category.id);
+          }}
+          onBusinessPartnerCreated={(businessPartner) => {
+            setCreatedBusinessPartners((current) => [
+              ...current.filter((partner) => partner.id !== businessPartner.id),
+              businessPartner,
+            ]);
+            setBusinessPartnerId(businessPartner.id);
+            setMerchantOrSource(businessPartner.businessPartnerData.name);
+          }}
         />
       )}
     </>
