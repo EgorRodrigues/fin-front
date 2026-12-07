@@ -426,6 +426,9 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
           businessPartners={options.businessPartners}
           onClose={() => setModal(null)}
           onSubmit={saveTransaction}
+          onBusinessPartnerCreated={() => {
+            void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
+          }}
         />
       )}
       {undoingTransaction && (

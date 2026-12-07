@@ -223,6 +223,9 @@ export function CreditCardsPage() {
           businessPartners={optionsQuery.data.businessPartners}
           onClose={() => setDialog(null)}
           onSubmit={saveTransaction}
+          onBusinessPartnerCreated={() => {
+            void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
+          }}
         />
       )}
       {dialog?.kind === 'delete' && <DeleteTransactionDialog transaction={dialog.transaction} isSubmitting={isSubmitting} errorMessage={operationError} onClose={() => { if (!isSubmitting) setDialog(null); }} onConfirm={() => void submitOperation()} />}

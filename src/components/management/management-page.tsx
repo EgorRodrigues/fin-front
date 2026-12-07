@@ -517,7 +517,7 @@ function EmptyState({
   );
 }
 
-function ManagementFormModal({
+export function ManagementFormModal({
   dialog,
   isSubmitting,
   errorMessage,
@@ -525,14 +525,18 @@ function ManagementFormModal({
   onSaveAccount,
   onSaveCategory,
   onSaveBusinessPartner,
+  initialBusinessPartnerType,
+  lockBusinessPartnerType = false,
 }: {
   dialog: EntityDialogState;
   isSubmitting: boolean;
   errorMessage: string;
   onClose: () => void;
-  onSaveAccount: (payload: AccountRequest) => void;
-  onSaveCategory: (payload: CategoryRequest) => void;
+  onSaveAccount?: (payload: AccountRequest) => void;
+  onSaveCategory?: (payload: CategoryRequest) => void;
   onSaveBusinessPartner: (payload: BusinessPartnerRequest) => void;
+  initialBusinessPartnerType?: ApiBusinessPartnerType;
+  lockBusinessPartnerType?: boolean;
 }) {
   const account = dialog.entity === 'account' && dialog.mode === 'edit' ? dialog.account : undefined;
   const category = dialog.entity === 'category' && dialog.mode === 'edit' ? dialog.category : undefined;
@@ -553,7 +557,7 @@ function ManagementFormModal({
   const [nature, setNature] = useState<ApiCategory['categoryData']['nature']>(category?.categoryData.nature ?? 'OUTFLOW');
   const [iconKey, setIconKey] = useState(category?.categoryData.iconKey ?? '');
   const [businessPartnerType, setBusinessPartnerType] = useState<ApiBusinessPartnerType>(
-    businessPartner?.businessPartnerData.partnerType ?? 'CUSTOMER',
+    businessPartner?.businessPartnerData.partnerType ?? initialBusinessPartnerType ?? 'CUSTOMER',
   );
   const isAccount = dialog.entity === 'account';
   const isCategory = dialog.entity === 'category';
@@ -573,6 +577,7 @@ function ManagementFormModal({
   function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isAccount) {
+      if (!onSaveAccount) throw new Error('O salvamento da conta não está disponível.');
       if (accountType === 'BANK_ACCOUNT') {
         onSaveAccount({
           name: name.trim(),
@@ -602,6 +607,7 @@ function ManagementFormModal({
         });
       }
     } else if (isCategory) {
+      if (!onSaveCategory) throw new Error('O salvamento da categoria não está disponível.');
       onSaveCategory({
         name: name.trim(),
         nature,
@@ -679,6 +685,7 @@ function ManagementFormModal({
                   className={inputClassName}
                   value={businessPartnerType}
                   onChange={(event) => setBusinessPartnerType(event.target.value as ApiBusinessPartnerType)}
+                  disabled={lockBusinessPartnerType}
                 >
                   <option value="CUSTOMER">Cliente</option>
                   <option value="SUPPLIER">Fornecedor</option>

@@ -2,16 +2,19 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { createBusinessPartner } from '@/lib/api';
 import type {
   ApiAccount,
   ApiBusinessPartner,
+  ApiBusinessPartnerType,
   ApiCategory,
   TransactionCreateRequest,
   TransactionRequest,
 } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency } from '@/lib/utils';
+import { ManagementFormModal } from '@/components/management/management-page';
 
 type ModalMode = 'create' | 'edit' | 'pay';
 
@@ -27,6 +30,7 @@ interface TransactionModalProps {
   lockAccountAndType?: boolean;
   onClose: () => void;
   onSubmit: (payload: TransactionCreateRequest) => Promise<void>;
+  onBusinessPartnerCreated: () => void;
 }
 
 function localDateValue() {
@@ -63,6 +67,7 @@ export function TransactionModal({
   lockAccountAndType = false,
   onClose,
   onSubmit,
+  onBusinessPartnerCreated,
 }: TransactionModalProps) {
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [merchantOrSource, setMerchantOrSource] = useState(transaction?.merchantOrSource ?? '');
@@ -81,6 +86,10 @@ export function TransactionModal({
   const [totalAmount, setTotalAmount] = useState(amountValue(transaction?.totalAmount ?? 0));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [isBusinessPartnerModalOpen, setIsBusinessPartnerModalOpen] = useState(false);
+  const [isCreatingBusinessPartner, setIsCreatingBusinessPartner] = useState(false);
+  const [businessPartnerError, setBusinessPartnerError] = useState('');
+  const [createdBusinessPartners, setCreatedBusinessPartners] = useState<ApiBusinessPartner[]>([]);
 
   const isPayment = mode === 'pay';
   const title = mode === 'create' ? 'Nova transação' : mode === 'edit' ? 'Editar transação' : 'Registrar pagamento';
@@ -88,8 +97,11 @@ export function TransactionModal({
   const availableCategories = categories.filter(
     (category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH',
   );
-  const businessPartnerType = nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER';
-  const availableBusinessPartners = businessPartners.filter(
+  const businessPartnerType: ApiBusinessPartnerType = nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER';
+  const allBusinessPartners = new Map(
+    [...businessPartners, ...createdBusinessPartners].map((partner) => [partner.id, partner]),
+  );
+  const availableBusinessPartners = [...allBusinessPartners.values()].filter(
     (partner) => partner.businessPartnerData.partnerType === businessPartnerType,
   );
   const hasSavedBusinessPartner = availableBusinessPartners.some(
@@ -110,12 +122,32 @@ export function TransactionModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isSubmitting) onClose();
+      if (event.key === 'Escape' && !isSubmitting && !isBusinessPartnerModalOpen) onClose();
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSubmitting, onClose]);
+  }, [isSubmitting, isBusinessPartnerModalOpen, onClose]);
+
+  async function saveBusinessPartner(payload: { name: string; partnerType: ApiBusinessPartnerType }) {
+    setBusinessPartnerError('');
+    setIsCreatingBusinessPartner(true);
+    try {
+      const businessPartner = await createBusinessPartner(payload);
+      setCreatedBusinessPartners((current) => [
+        ...current.filter((partner) => partner.id !== businessPartner.id),
+        businessPartner,
+      ]);
+      setBusinessPartnerId(businessPartner.id);
+      setMerchantOrSource(businessPartner.businessPartnerData.name);
+      setIsBusinessPartnerModalOpen(false);
+      onBusinessPartnerCreated();
+    } catch (error) {
+      setBusinessPartnerError(error instanceof Error ? error.message : 'Não foi possível criar o cadastro.');
+    } finally {
+      setIsCreatingBusinessPartner(false);
+    }
+  }
 
   function updateAmounts(next: { amount?: string; interest?: string; fine?: string; discount?: string }) {
     const nextAmount = next.amount ?? amount;
@@ -210,6 +242,7 @@ export function TransactionModal({
   }
 
   return (
+    <>
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#14201a]/45 p-4 backdrop-blur-[2px]"
       onMouseDown={(event) => {
@@ -254,45 +287,62 @@ export function TransactionModal({
                   Descrição
                   <input className={fieldClassName} value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={250} />
                 </label>
-                <label className={labelClassName}>
-                  {nature === 'INFLOW' ? 'Cliente / origem' : 'Fornecedor / favorecido'}
-                  <select
-                    className={fieldClassName}
-                    value={businessPartnerId || legacyBusinessPartnerValue}
-                    onChange={(event) => {
-                      const selectedPartner = availableBusinessPartners.find(
-                        (partner) => partner.id === event.target.value,
-                      );
-                      setBusinessPartnerId(selectedPartner?.id ?? '');
-                      setMerchantOrSource(
-                        selectedPartner?.businessPartnerData.name ??
-                          (event.target.value.startsWith('legacy:')
-                            ? event.target.value.slice('legacy:'.length)
-                            : ''),
-                      );
-                    }}
-                  >
-                    <option value="">Não informado</option>
-                    {legacyBusinessPartnerValue && transaction?.merchantOrSource && (
-                      <option value={legacyBusinessPartnerValue}>
-                        {transaction.merchantOrSource} (cadastro antigo)
-                      </option>
-                    )}
-                    {availableBusinessPartners.map((partner) => (
-                      <option key={partner.id} value={partner.id}>
-                        {partner.businessPartnerData.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className={labelClassName}>
+                  <label htmlFor="transaction-business-partner">
+                    {nature === 'INFLOW' ? 'Cliente / origem' : 'Fornecedor / favorecido'}
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <select
+                      id="transaction-business-partner"
+                      className={`${fieldClassName} mt-0 min-w-0 flex-1`}
+                      value={businessPartnerId || legacyBusinessPartnerValue}
+                      onChange={(event) => {
+                        const selectedPartner = availableBusinessPartners.find(
+                          (partner) => partner.id === event.target.value,
+                        );
+                        setBusinessPartnerId(selectedPartner?.id ?? '');
+                        setMerchantOrSource(
+                          selectedPartner?.businessPartnerData.name ??
+                            (event.target.value.startsWith('legacy:')
+                              ? event.target.value.slice('legacy:'.length)
+                              : ''),
+                        );
+                      }}
+                    >
+                      <option value="">Não informado</option>
+                      {legacyBusinessPartnerValue && transaction?.merchantOrSource && (
+                        <option value={legacyBusinessPartnerValue}>
+                          {transaction.merchantOrSource} (cadastro antigo)
+                        </option>
+                      )}
+                      {availableBusinessPartners.map((partner) => (
+                        <option key={partner.id} value={partner.id}>
+                          {partner.businessPartnerData.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBusinessPartnerError('');
+                        setIsBusinessPartnerModalOpen(true);
+                      }}
+                      aria-label={`Cadastrar ${businessPartnerType === 'CUSTOMER' ? 'cliente' : 'fornecedor'}`}
+                      title={`Cadastrar ${businessPartnerType === 'CUSTOMER' ? 'cliente' : 'fornecedor'}`}
+                      className="mt-0 grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]"
+                    >
+                      <Plus size={18} />
+                    </button>
+                  </div>
                   {availableBusinessPartners.length === 0 && (
                     <span className="mt-1 block text-[10px] font-normal text-[#929b96]">
                       Nenhum {nature === 'INFLOW' ? 'cliente' : 'fornecedor'} cadastrado.{' '}
                       <Link href="/cadastros" className="font-medium text-[#287c68] underline underline-offset-2">
-                        Criar cadastro
+                        Ver cadastros
                       </Link>
                     </span>
                   )}
-                </label>
+                </div>
                 <label className={labelClassName}>
                   Tipo de transação
                   <select className={fieldClassName} value={transactionType} disabled={lockAccountAndType} onChange={(event) => setTransactionType(event.target.value as TransactionRequest['transactionType'])}>
@@ -400,5 +450,19 @@ export function TransactionModal({
         </form>
       </section>
     </div>
+      {isBusinessPartnerModalOpen && (
+        <ManagementFormModal
+          dialog={{ entity: 'business-partner', mode: 'create' }}
+          isSubmitting={isCreatingBusinessPartner}
+          errorMessage={businessPartnerError}
+          initialBusinessPartnerType={businessPartnerType}
+          lockBusinessPartnerType
+          onClose={() => {
+            if (!isCreatingBusinessPartner) setIsBusinessPartnerModalOpen(false);
+          }}
+          onSaveBusinessPartner={(payload) => void saveBusinessPartner(payload)}
+        />
+      )}
+    </>
   );
 }
