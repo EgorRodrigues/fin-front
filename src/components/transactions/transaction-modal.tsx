@@ -294,7 +294,7 @@ export function TransactionModal({
                   <div className="mt-1.5 flex gap-2">
                     <select
                       id="transaction-business-partner"
-                      className={`${fieldClassName} mt-0 min-w-0 flex-1`}
+                      className={`${fieldClassName} mt-0! min-w-0 flex-1`}
                       value={businessPartnerId || legacyBusinessPartnerValue}
                       onChange={(event) => {
                         const selectedPartner = availableBusinessPartners.find(
