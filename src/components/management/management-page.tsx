@@ -26,6 +26,7 @@ import type {
 import { formatCurrency } from '@/lib/utils';
 import { isCategoryIconKey } from '@/lib/category-icons';
 import { CategoryIcon } from '@/components/ui/category-icon';
+import { MoneyInput } from '@/components/ui/money-input';
 import Link from 'next/link';
 import { Tags, Wallet, Pencil, Plus, Search, Trash2, UsersRound, X } from 'lucide-react';
 
@@ -527,6 +528,7 @@ export function ManagementFormModal({
   onSaveBusinessPartner,
   initialBusinessPartnerType,
   lockBusinessPartnerType = false,
+  initialCategoryNature,
 }: {
   dialog: EntityDialogState;
   isSubmitting: boolean;
@@ -537,6 +539,7 @@ export function ManagementFormModal({
   onSaveBusinessPartner: (payload: BusinessPartnerRequest) => void;
   initialBusinessPartnerType?: ApiBusinessPartnerType;
   lockBusinessPartnerType?: boolean;
+  initialCategoryNature?: 'INFLOW' | 'OUTFLOW';
 }) {
   const account = dialog.entity === 'account' && dialog.mode === 'edit' ? dialog.account : undefined;
   const category = dialog.entity === 'category' && dialog.mode === 'edit' ? dialog.category : undefined;
@@ -554,7 +557,7 @@ export function ManagementFormModal({
   const [creditLimit, setCreditLimit] = useState(account?.accountData.creditLimit ?? '0.00');
   const [closingDay, setClosingDay] = useState(String(account?.accountData.closingDay ?? 1));
   const [dueDate, setDueDate] = useState(String(account?.accountData.dueDate ?? 1));
-  const [nature, setNature] = useState<ApiCategory['categoryData']['nature']>(category?.categoryData.nature ?? 'OUTFLOW');
+  const [nature, setNature] = useState<ApiCategory['categoryData']['nature']>(category?.categoryData.nature ?? initialCategoryNature ?? 'OUTFLOW');
   const [iconKey, setIconKey] = useState(category?.categoryData.iconKey ?? '');
   const [businessPartnerType, setBusinessPartnerType] = useState<ApiBusinessPartnerType>(
     businessPartner?.businessPartnerData.partnerType ?? initialBusinessPartnerType ?? 'CUSTOMER',
@@ -673,8 +676,8 @@ export function ManagementFormModal({
               <label className={labelClassName}>
                 Aplicação
                 <select className={inputClassName} value={nature} onChange={(event) => setNature(event.target.value as ApiCategory['categoryData']['nature'])}>
-                  <option value="OUTFLOW">Despesa</option>
-                  <option value="INFLOW">Receita</option>
+                  {initialCategoryNature !== 'INFLOW' && <option value="OUTFLOW">Despesa</option>}
+                  {initialCategoryNature !== 'OUTFLOW' && <option value="INFLOW">Receita</option>}
                   <option value="BOTH">Receita e despesa</option>
                 </select>
               </label>
@@ -702,21 +705,21 @@ export function ManagementFormModal({
               </label>
               <label className={labelClassName}>
                 Saldo inicial
-                <input className={inputClassName} type="number" step="0.01" value={initialBalance} onChange={(event) => setInitialBalance(event.target.value)} required />
+                <MoneyInput className={inputClassName} value={initialBalance} onChange={setInitialBalance} allowNegative required />
               </label>
             </div>
           )}
           {isAccount && accountType === 'WALLET' && (
             <label className={labelClassName}>
               Saldo inicial
-              <input className={inputClassName} type="number" step="0.01" value={initialBalance} onChange={(event) => setInitialBalance(event.target.value)} required />
+              <MoneyInput className={inputClassName} value={initialBalance} onChange={setInitialBalance} allowNegative required />
             </label>
           )}
           {isAccount && accountType === 'CREDIT_CARD' && (
             <div className="grid gap-4 sm:grid-cols-3">
               <label className={`${labelClassName} sm:col-span-3`}>
                 Limite de crédito
-                <input className={inputClassName} type="number" min="0" step="0.01" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} required />
+                <MoneyInput className={inputClassName} value={creditLimit} onChange={setCreditLimit} required />
               </label>
               <label className={labelClassName}>
                 Fechamento

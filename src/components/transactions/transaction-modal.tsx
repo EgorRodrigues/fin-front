@@ -2,19 +2,24 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
-import { createBusinessPartner } from '@/lib/api';
+import { createAccount, createBusinessPartner, createCategory } from '@/lib/api';
 import type {
+  AccountRequest,
   ApiAccount,
   ApiBusinessPartner,
   ApiBusinessPartnerType,
   ApiCategory,
+  BusinessPartnerRequest,
+  CategoryRequest,
   TransactionCreateRequest,
   TransactionRequest,
 } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
 import { formatCurrency } from '@/lib/utils';
 import { ManagementFormModal } from '@/components/management/management-page';
+import { MoneyInput } from '@/components/ui/money-input';
 
 type ModalMode = 'create' | 'edit' | 'pay';
 
@@ -30,7 +35,6 @@ interface TransactionModalProps {
   lockAccountAndType?: boolean;
   onClose: () => void;
   onSubmit: (payload: TransactionCreateRequest) => Promise<void>;
-  onBusinessPartnerCreated: () => void;
 }
 
 function localDateValue() {
@@ -67,8 +71,8 @@ export function TransactionModal({
   lockAccountAndType = false,
   onClose,
   onSubmit,
-  onBusinessPartnerCreated,
 }: TransactionModalProps) {
+  const queryClient = useQueryClient();
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [merchantOrSource, setMerchantOrSource] = useState(transaction?.merchantOrSource ?? '');
   const [businessPartnerId, setBusinessPartnerId] = useState(transaction?.businessPartnerId ?? '');
@@ -86,15 +90,19 @@ export function TransactionModal({
   const [totalAmount, setTotalAmount] = useState(amountValue(transaction?.totalAmount ?? 0));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [isBusinessPartnerModalOpen, setIsBusinessPartnerModalOpen] = useState(false);
-  const [isCreatingBusinessPartner, setIsCreatingBusinessPartner] = useState(false);
-  const [businessPartnerError, setBusinessPartnerError] = useState('');
+  const [registrationDialog, setRegistrationDialog] = useState<'account' | 'category' | 'business-partner' | null>(null);
+  const [isCreatingRegistration, setIsCreatingRegistration] = useState(false);
+  const [registrationError, setRegistrationError] = useState('');
+  const [createdAccounts, setCreatedAccounts] = useState<ApiAccount[]>([]);
+  const [createdCategories, setCreatedCategories] = useState<ApiCategory[]>([]);
   const [createdBusinessPartners, setCreatedBusinessPartners] = useState<ApiBusinessPartner[]>([]);
 
   const isPayment = mode === 'pay';
   const title = mode === 'create' ? 'Nova transação' : mode === 'edit' ? 'Editar transação' : 'Registrar pagamento';
   const nature = type === 'income' ? 'INFLOW' : 'OUTFLOW';
-  const availableCategories = categories.filter(
+  const allAccounts = [...new Map([...accounts, ...createdAccounts].map((account) => [account.id, account])).values()];
+  const allCategories = [...new Map([...categories, ...createdCategories].map((category) => [category.id, category])).values()];
+  const availableCategories = allCategories.filter(
     (category) => category.categoryData.nature === nature || category.categoryData.nature === 'BOTH',
   );
   const businessPartnerType: ApiBusinessPartnerType = nature === 'INFLOW' ? 'CUSTOMER' : 'SUPPLIER';
@@ -117,22 +125,58 @@ export function TransactionModal({
   const discountNumber = Number(discount);
   const calculatedTotal = amountNumber + interestNumber + fineNumber - discountNumber;
   const hasCurrentAccountOption = transaction
-    ? accounts.some((account) => account.id === transaction.accountId)
+    ? allAccounts.some((account) => account.id === transaction.accountId)
     : true;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isSubmitting && !isBusinessPartnerModalOpen) onClose();
+      if (event.key === 'Escape' && !isSubmitting && !registrationDialog) onClose();
     }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSubmitting, isBusinessPartnerModalOpen, onClose]);
+  }, [isSubmitting, registrationDialog, onClose]);
 
-  async function saveBusinessPartner(payload: { name: string; partnerType: ApiBusinessPartnerType }) {
-    setBusinessPartnerError('');
-    setIsCreatingBusinessPartner(true);
+  function openRegistration(entity: 'account' | 'category' | 'business-partner') {
+    setRegistrationError('');
+    setRegistrationDialog(entity);
+  }
+
+  async function saveRegistration(operation: () => Promise<void>) {
+    setRegistrationError('');
+    setIsCreatingRegistration(true);
     try {
+      await operation();
+      setRegistrationDialog(null);
+    } catch (error) {
+      setRegistrationError(error instanceof Error ? error.message : 'Não foi possível criar o cadastro.');
+    } finally {
+      setIsCreatingRegistration(false);
+    }
+  }
+
+  function saveAccount(payload: AccountRequest) {
+    void saveRegistration(async () => {
+      const account = await createAccount(payload);
+      setCreatedAccounts((current) => [...current, account]);
+      setAccountId(account.id);
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
+    });
+  }
+
+  function saveCategory(payload: CategoryRequest) {
+    void saveRegistration(async () => {
+      const category = await createCategory(payload);
+      setCreatedCategories((current) => [...current, category]);
+      setCategoryId(category.id);
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
+    });
+  }
+
+  function saveBusinessPartner(payload: BusinessPartnerRequest) {
+    void saveRegistration(async () => {
       const businessPartner = await createBusinessPartner(payload);
       setCreatedBusinessPartners((current) => [
         ...current.filter((partner) => partner.id !== businessPartner.id),
@@ -140,13 +184,9 @@ export function TransactionModal({
       ]);
       setBusinessPartnerId(businessPartner.id);
       setMerchantOrSource(businessPartner.businessPartnerData.name);
-      setIsBusinessPartnerModalOpen(false);
-      onBusinessPartnerCreated();
-    } catch (error) {
-      setBusinessPartnerError(error instanceof Error ? error.message : 'Não foi possível criar o cadastro.');
-    } finally {
-      setIsCreatingBusinessPartner(false);
-    }
+      void queryClient.invalidateQueries({ queryKey: ['business-partners'] });
+      void queryClient.invalidateQueries({ queryKey: ['transaction-options'] });
+    });
   }
 
   function updateAmounts(next: { amount?: string; interest?: string; fine?: string; discount?: string }) {
@@ -274,7 +314,7 @@ export function TransactionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-5 py-5 sm:px-6">
-          {mode === 'create' && accounts.length === 0 && (
+          {mode === 'create' && allAccounts.length === 0 && (
             <p role="alert" className="rounded-md border border-[#f1d5cf] bg-[#fff8f6] px-3 py-2.5 text-xs text-[#9d5143]">
               Nenhuma conta ativa foi encontrada. Cadastre uma conta antes de criar a transação.
             </p>
@@ -323,10 +363,7 @@ export function TransactionModal({
                     </select>
                     <button
                       type="button"
-                      onClick={() => {
-                        setBusinessPartnerError('');
-                        setIsBusinessPartnerModalOpen(true);
-                      }}
+                      onClick={() => openRegistration('business-partner')}
                       aria-label={`Cadastrar ${businessPartnerType === 'CUSTOMER' ? 'cliente' : 'fornecedor'}`}
                       title={`Cadastrar ${businessPartnerType === 'CUSTOMER' ? 'cliente' : 'fornecedor'}`}
                       className="mt-0 grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]"
@@ -349,21 +386,33 @@ export function TransactionModal({
                     {transactionTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
-                <label className={labelClassName}>
-                  Conta
-                  <select className={fieldClassName} value={accountId} disabled={lockAccountAndType} onChange={(event) => setAccountId(event.target.value)} required>
-                    <option value="" disabled>Selecione uma conta</option>
-                    {transaction && !hasCurrentAccountOption && <option value={transaction.accountId}>Conta atual (inativa)</option>}
-                    {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
-                  </select>
-                </label>
-                <label className={labelClassName}>
-                  Categoria
-                  <select className={fieldClassName} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-                    <option value="">Sem categoria</option>
-                    {availableCategories.map((category) => <option key={category.id} value={category.id}>{category.categoryData.name}</option>)}
-                  </select>
-                </label>
+                <div className={labelClassName}>
+                  <label htmlFor="transaction-account">Conta</label>
+                  <div className="mt-1.5 flex gap-2">
+                    <select id="transaction-account" className={`${fieldClassName} mt-0! min-w-0 flex-1`} value={accountId} disabled={lockAccountAndType} onChange={(event) => setAccountId(event.target.value)} required>
+                      <option value="" disabled>Selecione uma conta</option>
+                      {transaction && !hasCurrentAccountOption && <option value={transaction.accountId}>Conta atual (inativa)</option>}
+                      {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.accountData.name}</option>)}
+                    </select>
+                    {!lockAccountAndType && (
+                      <button type="button" onClick={() => openRegistration('account')} aria-label="Cadastrar conta" title="Cadastrar conta" className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]">
+                        <Plus size={18} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className={labelClassName}>
+                  <label htmlFor="transaction-category">Categoria</label>
+                  <div className="mt-1.5 flex gap-2">
+                    <select id="transaction-category" className={`${fieldClassName} mt-0! min-w-0 flex-1`} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+                      <option value="">Sem categoria</option>
+                      {availableCategories.map((category) => <option key={category.id} value={category.id}>{category.categoryData.name}</option>)}
+                    </select>
+                    <button type="button" onClick={() => openRegistration('category')} aria-label="Cadastrar categoria" title="Cadastrar categoria" className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#dfe5e1] text-[#287c68] hover:bg-[#f0f7f3]">
+                      <Plus size={18} />
+                    </button>
+                  </div>
+                </div>
                 <label className={labelClassName}>
                   Data da transação
                   <input className={fieldClassName} type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
@@ -374,7 +423,7 @@ export function TransactionModal({
                 </label>
                 <label className={labelClassName}>
                   Valor original
-                  <input className={fieldClassName} type="number" min="0.01" step="0.01" value={amount} onChange={(event) => updateAmounts({ amount: event.target.value })} required />
+                  <MoneyInput className={fieldClassName} value={amount} onChange={(value) => updateAmounts({ amount: value })} required />
                 </label>
                 {mode === 'create' && (
                   <label className={labelClassName}>
@@ -408,19 +457,19 @@ export function TransactionModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={labelClassName}>
               Juros
-              <input className={fieldClassName} type="number" min="0" step="0.01" value={interest} onChange={(event) => updateAmounts({ interest: event.target.value })} required />
+              <MoneyInput className={fieldClassName} value={interest} onChange={(value) => updateAmounts({ interest: value })} required />
             </label>
             <label className={labelClassName}>
               Multa
-              <input className={fieldClassName} type="number" min="0" step="0.01" value={fine} onChange={(event) => updateAmounts({ fine: event.target.value })} required />
+              <MoneyInput className={fieldClassName} value={fine} onChange={(value) => updateAmounts({ fine: value })} required />
             </label>
             <label className={labelClassName}>
               Desconto
-              <input className={fieldClassName} type="number" min="0" step="0.01" value={discount} onChange={(event) => updateAmounts({ discount: event.target.value })} required />
+              <MoneyInput className={fieldClassName} value={discount} onChange={(value) => updateAmounts({ discount: value })} required />
             </label>
             <label className={labelClassName}>
               Total {isPayment ? 'a pagar/receber' : 'da transação'}
-              <input className={fieldClassName} type="number" min="0" step="0.01" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} required />
+              <MoneyInput className={fieldClassName} value={totalAmount} onChange={setTotalAmount} required />
               <span className="mt-1 block text-[10px] font-normal text-[#929b96]">
                 Calculado: {formatCurrency(Number.isFinite(calculatedTotal) ? calculatedTotal : 0)}
               </span>
@@ -443,24 +492,27 @@ export function TransactionModal({
             <button type="button" onClick={onClose} disabled={isSubmitting} className="h-10 rounded-md border border-[#dfe5e1] px-4 text-sm font-medium text-[#56635b] hover:bg-[#f7f9f8] disabled:opacity-50">
               Cancelar
             </button>
-            <button type="submit" disabled={isSubmitting || (mode === 'create' && accounts.length === 0)} className="h-10 rounded-md bg-[#287c68] px-4 text-sm font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={isSubmitting || (mode === 'create' && allAccounts.length === 0)} className="h-10 rounded-md bg-[#287c68] px-4 text-sm font-semibold text-white hover:bg-[#216b5a] disabled:cursor-not-allowed disabled:opacity-60">
               {isSubmitting ? 'Salvando...' : isPayment ? 'Confirmar pagamento' : mode === 'create' ? 'Criar transação' : 'Salvar alterações'}
             </button>
           </div>
         </form>
       </section>
     </div>
-      {isBusinessPartnerModalOpen && (
+      {registrationDialog && (
         <ManagementFormModal
-          dialog={{ entity: 'business-partner', mode: 'create' }}
-          isSubmitting={isCreatingBusinessPartner}
-          errorMessage={businessPartnerError}
+          dialog={{ entity: registrationDialog, mode: 'create' }}
+          isSubmitting={isCreatingRegistration}
+          errorMessage={registrationError}
           initialBusinessPartnerType={businessPartnerType}
           lockBusinessPartnerType
+          initialCategoryNature={nature}
           onClose={() => {
-            if (!isCreatingBusinessPartner) setIsBusinessPartnerModalOpen(false);
+            if (!isCreatingRegistration) setRegistrationDialog(null);
           }}
-          onSaveBusinessPartner={(payload) => void saveBusinessPartner(payload)}
+          onSaveAccount={saveAccount}
+          onSaveCategory={saveCategory}
+          onSaveBusinessPartner={saveBusinessPartner}
         />
       )}
     </>
