@@ -1,8 +1,39 @@
 import { ArrowDownToLine, ArrowUpFromLine, Check, Clock3, type LucideIcon } from 'lucide-react';
 import type { ApiAccount, ApiRecurringTransactionProjection } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
+import { getForecastPeriod, type ForecastPeriod } from './financial-forecast.ts';
+import { toLocalDateString } from './recurring.ts';
 
 export type TransactionViewKey = 'payables' | 'paid' | 'receivables' | 'received';
+export type TransactionPeriodChoice = 'current-month' | 'adjacent-month' | '30-days' | '6-months';
+
+export function getTransactionViewPeriod(choice: TransactionPeriodChoice, status: 'pending' | 'paid', anchor = new Date()): ForecastPeriod {
+  const year = anchor.getFullYear();
+  const month = anchor.getMonth();
+  if (choice === 'current-month') return getForecastPeriod(1, anchor);
+  if (choice === 'adjacent-month') {
+    return getForecastPeriod(1, new Date(year, month + (status === 'pending' ? 1 : -1), 1));
+  }
+  if (choice === '6-months') {
+    return status === 'pending'
+      ? getForecastPeriod(6, anchor)
+      : { startDate: toLocalDateString(new Date(year, month - 5, 1)), endDate: toLocalDateString(new Date(year, month + 1, 0)) };
+  }
+  const today = toLocalDateString(anchor);
+  const otherDate = toLocalDateString(new Date(year, month, anchor.getDate() + (status === 'pending' ? 29 : -29)));
+  return status === 'pending'
+    ? { startDate: today, endDate: otherDate }
+    : { startDate: otherDate, endDate: today };
+}
+
+export function getTransactionViewDate(transaction: Transaction, view: TransactionView): string {
+  return (view.status === 'paid' ? transaction.clearingDate || transaction.date : transaction.dueDate || transaction.date).slice(0, 10);
+}
+
+function isDateInPeriod(date: string, period: ForecastPeriod): boolean {
+  const day = date.slice(0, 10);
+  return day >= period.startDate && day <= period.endDate;
+}
 
 export interface TransactionView {
   href: string;
@@ -87,12 +118,13 @@ export function getCreditCardAccountIds(accounts: ApiAccount[]) {
   return new Set(accounts.filter((account) => account.accountData.accountType === 'CREDIT_CARD').map((account) => account.id));
 }
 
-export function getTransactionsForView(transactions: Transaction[], view: TransactionView, creditCardAccountIds: ReadonlySet<string>) {
+export function getTransactionsForView(transactions: Transaction[], view: TransactionView, creditCardAccountIds: ReadonlySet<string>, period?: ForecastPeriod) {
   return transactions
     .filter((transaction) =>
       transaction.type === view.type &&
       transaction.status === view.status &&
       !creditCardAccountIds.has(transaction.accountId) &&
+      (!period || isDateInPeriod(getTransactionViewDate(transaction, view), period)) &&
       (view.status !== 'paid' || !transaction.isEstimated),
     )
     .sort((first, second) => second.date.localeCompare(first.date));
@@ -106,11 +138,13 @@ export function getVirtualProjectionsForView(
   projections: ApiRecurringTransactionProjection[],
   view: TransactionView,
   creditCardAccountIds: ReadonlySet<string>,
+  period?: ForecastPeriod,
 ) {
   const nature = view.type === 'income' ? 'INFLOW' : 'OUTFLOW';
   return projections.filter((projection) =>
     projection.transactionId === null &&
     projection.nature === nature &&
+    (!period || isDateInPeriod(projection.dueDate, period)) &&
     !creditCardAccountIds.has(projection.accountId),
   );
 }

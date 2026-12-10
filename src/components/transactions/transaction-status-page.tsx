@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CircleDollarSign, Pencil, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { actualizeTransaction, createTransaction, deleteTransaction, fetchAPI, fetchRecurringProjections, fetchRecurringTransactions, fetchTransactionOptions, fetchTransactions, patchTransaction, processRecurringTransactionOccurrence, replaceTransaction } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews, type TransactionViewKey } from '@/lib/transaction-views';
+import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getTransactionViewDate, getTransactionViewPeriod, getVirtualProjectionsForView, transactionViews, type TransactionPeriodChoice, type TransactionViewKey } from '@/lib/transaction-views';
+import { isForecastPeriodValid } from '@/lib/financial-forecast';
 import type { ApiAccount, ApiRecurringTransactionProjection, TransactionCreateRequest } from '@/types/api';
 import type { Transaction } from '@/types/transaction';
-import { getNext30DaysMaterializationRange, getRecurringForecastRange, recurringProjectionQueryKey } from '@/lib/recurring';
+import { getNext30DaysMaterializationRange, recurringProjectionQueryKey } from '@/lib/recurring';
 import { TransactionModal } from './transaction-modal';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { UndoTransactionDialog } from './undo-transaction-dialog';
@@ -33,6 +34,11 @@ type AccountRow =
 export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey }) {
   const view = transactionViews[viewKey];
   const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState(() => getTransactionViewPeriod('6-months', view.status));
+  const [periodChoice, setPeriodChoice] = useState<TransactionPeriodChoice | 'custom'>('6-months');
+  const [customStart, setCustomStart] = useState(period.startDate);
+  const [customEnd, setCustomEnd] = useState(period.endDate);
+  const [periodError, setPeriodError] = useState('');
   const [modal, setModal] = useState<ModalState | null>(null);
   const [undoingTransaction, setUndoingTransaction] = useState<Transaction | null>(null);
   const [isUndoing, setIsUndoing] = useState(false);
@@ -64,13 +70,12 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     queryKey: ['transaction-options'],
     queryFn: fetchTransactionOptions,
   });
-  const forecastRange = getRecurringForecastRange();
   const recurringNatureLabel = view.type === 'income' ? 'receitas' : 'despesas';
   const materializationBounds = getNext30DaysMaterializationRange();
   const isAccountView = viewKey === 'payables' || viewKey === 'receivables';
   const projectionsQuery = useQuery({
-    queryKey: recurringProjectionQueryKey(forecastRange.startDate, forecastRange.endDate),
-    queryFn: () => fetchRecurringProjections(forecastRange.startDate, forecastRange.endDate),
+    queryKey: recurringProjectionQueryKey(period.startDate, period.endDate),
+    queryFn: () => fetchRecurringProjections(period.startDate, period.endDate),
     enabled: isAccountView,
   });
   const recurringRulesQuery = useQuery({
@@ -81,10 +86,10 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
 
   const creditCardAccountIds = getCreditCardAccountIds(accountsQuery.data ?? []);
   const hasAccounts = accountsQuery.data !== undefined;
-  const transactions = hasAccounts ? getTransactionsForView(data?.transactions ?? [], view, creditCardAccountIds) : [];
+  const transactions = hasAccounts ? getTransactionsForView(data?.transactions ?? [], view, creditCardAccountIds, period) : [];
   const totalAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
   const virtualProjections = isAccountView && hasAccounts
-    ? getVirtualProjectionsForView(projectionsQuery.data ?? [], view, creditCardAccountIds)
+    ? getVirtualProjectionsForView(projectionsQuery.data ?? [], view, creditCardAccountIds, period)
     : [];
   const virtualForecastTotal = virtualProjections.reduce((sum, projection) => sum + Number(projection.amount), 0);
   const activeRuleIds = new Set(
@@ -94,7 +99,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
     ...transactions.map((transaction) => ({
       kind: 'transaction' as const,
       transaction,
-      date: transaction.dueDate ?? transaction.date,
+      date: getTransactionViewDate(transaction, view),
       searchableText: `${transaction.description} ${transaction.category}`,
     })),
     ...virtualProjections.map((projection) => ({
@@ -226,6 +231,54 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         </div>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="text-xs font-medium text-[#606d65]">
+          Período
+          <select
+            aria-label={`Período de ${view.title.toLocaleLowerCase('pt-BR')}`}
+            className="ml-2 h-10 rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a]"
+            value={periodChoice}
+            onChange={(event) => {
+              const choice = event.target.value as TransactionPeriodChoice | 'custom';
+              setPeriodChoice(choice);
+              setPeriodError('');
+              if (choice !== 'custom') {
+                const next = getTransactionViewPeriod(choice, view.status);
+                setPeriod(next);
+                setCustomStart(next.startDate);
+                setCustomEnd(next.endDate);
+              }
+            }}
+          >
+            <option value="current-month">Mês atual</option>
+            <option value="adjacent-month">{isAccountView ? 'Próximo mês' : 'Mês anterior'}</option>
+            <option value="30-days">{isAccountView ? 'Próximos 30 dias' : 'Últimos 30 dias'}</option>
+            <option value="6-months">{isAccountView ? 'Próximos 6 meses' : 'Últimos 6 meses'}</option>
+            <option value="custom">Período personalizado</option>
+          </select>
+        </label>
+        <p className="text-xs text-[#77817d]">
+          {formatDate(period.startDate)} a {formatDate(period.endDate)} · {isAccountView ? 'Data de vencimento' : 'Data de liquidação'} (ou data da transação).
+        </p>
+      </div>
+      {periodChoice === 'custom' && (
+        <form className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-[#e6e9e7] bg-white p-4" onSubmit={(event) => {
+          event.preventDefault();
+          const next = { startDate: customStart, endDate: customEnd };
+          if (!isForecastPeriodValid(next)) {
+            setPeriodError('Informe datas válidas a partir de março de 1900, em ordem, com intervalo de no máximo 118 meses.');
+            return;
+          }
+          setPeriodError('');
+          setPeriod(next);
+        }}>
+          <label className="text-xs font-medium text-[#606d65]">Data inicial<input type="date" required min="1900-03-01" value={customStart} onChange={(event) => setCustomStart(event.target.value)} className="mt-1 block h-10 rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a]" /></label>
+          <label className="text-xs font-medium text-[#606d65]">Data final<input type="date" required min="1900-03-01" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} className="mt-1 block h-10 rounded-md border border-[#dfe5e1] bg-white px-3 text-sm text-[#34423a]" /></label>
+          <button type="submit" className="h-10 rounded-md bg-[#287c68] px-4 text-xs font-semibold text-white hover:bg-[#216855]">Aplicar</button>
+          {periodError && <p role="alert" className="w-full text-xs text-[#9d5143]">{periodError}</p>}
+        </form>
+      )}
+
       {isAccountView && (
         <p className="mb-4 text-xs text-[#89938d]">
           Previsões recorrentes aparecem junto às transações e não compõem o total pendente. Cada ocorrência pode ser gerada individualmente quando o vencimento estiver entre hoje e os próximos 30 dias.
@@ -268,7 +321,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
         <div className="flex flex-col items-center justify-center rounded-lg border border-[#e6e9e7] bg-white p-12 text-center">
           <span className={`grid h-10 w-10 place-items-center rounded-full ${view.tone} ${view.iconTone}`}><ViewIcon size={18} /></span>
           <p className="mt-3 text-sm font-medium text-[#48574e]">{search ? 'Nenhum resultado encontrado' : view.emptyTitle}</p>
-          <p className="mt-1 text-xs text-[#929b96]">{search ? 'Tente outra descrição ou categoria.' : view.emptyDescription}</p>
+          <p className="mt-1 text-xs text-[#929b96]">{search ? 'Tente outra descrição ou categoria.' : 'Nenhum item encontrado no período selecionado.'}</p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-[#e6e9e7] bg-white shadow-[0_2px_8px_rgba(26,43,37,0.03)]">
@@ -334,7 +387,7 @@ export function TransactionStatusPage({ viewKey }: { viewKey: TransactionViewKey
                     <tr key={transaction.id} className="border-t border-[#f0f2f1] text-xs hover:bg-[#fcfdfc]">
                       <td className="px-6 py-3.5"><div className="flex items-center gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${view.tone} ${view.iconTone}`}>{isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="max-w-[220px] truncate font-medium text-[#37453d]">{transaction.description}</span>{transaction.isEstimated && <span className="rounded-full bg-[#fbf4e8] px-2 py-1 text-[10px] font-medium text-[#aa7932]">Estimativa</span>}</div></td>
                       <td className="px-4 py-3.5 text-[#77817b]">{transaction.category}</td>
-                      <td className="px-4 py-3.5 text-[#77817b]">{formatDate(transaction.dueDate ?? transaction.date)}</td>
+                      <td className="px-4 py-3.5 text-[#77817b]">{formatDate(row.date)}</td>
                       <td className={`px-4 py-3.5 text-right font-semibold ${isIncome ? 'text-[#287c68]' : 'text-[#4b554f]'}`}>{isIncome ? '+' : '-'}{formatCurrency(transaction.amount)}</td>
                       <td className="px-4 py-3.5 text-right"><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium ${status.className}`}>{transaction.status === 'paid' ? <Check size={11} /> : null}{status.label}</span></td>
                       <td className="px-6 py-3.5">

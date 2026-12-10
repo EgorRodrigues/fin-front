@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getVirtualProjectionsForView, transactionViews } from '../src/lib/transaction-views.ts';
+import { compareTransactionViewDates, getCreditCardAccountIds, getTransactionsForView, getTransactionViewDate, getTransactionViewPeriod, getVirtualProjectionsForView, transactionViews } from '../src/lib/transaction-views.ts';
 
 const cardIds = getCreditCardAccountIds([
   { id: 'active-card', isActive: true, accountData: { accountType: 'CREDIT_CARD' } },
@@ -53,4 +53,34 @@ test('listagens pendentes ordenam transações e previsões pela menor data e co
   ]) {
     assert.deepEqual([...rows].sort((first, second) => compareTransactionViewDates(first.date, second.date, view)), expected);
   }
+});
+
+test('períodos predefinidos usam meses completos e 30 dias inclusivos, atravessando anos', () => {
+  const anchor = new Date(2026, 11, 20, 12);
+  assert.deepEqual(getTransactionViewPeriod('adjacent-month', 'pending', anchor), { startDate: '2027-01-01', endDate: '2027-01-31' });
+  assert.deepEqual(getTransactionViewPeriod('adjacent-month', 'paid', anchor), { startDate: '2026-11-01', endDate: '2026-11-30' });
+  assert.deepEqual(getTransactionViewPeriod('30-days', 'pending', anchor), { startDate: '2026-12-20', endDate: '2027-01-18' });
+  assert.deepEqual(getTransactionViewPeriod('30-days', 'paid', anchor), { startDate: '2026-11-21', endDate: '2026-12-20' });
+  assert.deepEqual(getTransactionViewPeriod('6-months', 'pending', anchor), { startDate: '2026-12-01', endDate: '2027-05-31' });
+  assert.deepEqual(getTransactionViewPeriod('6-months', 'paid', anchor), { startDate: '2026-07-01', endDate: '2026-12-31' });
+});
+
+test('período filtra datas inclusivas de vencimento, liquidação e previsões virtuais', () => {
+  const period = { startDate: '2026-02-01', endDate: '2026-02-28' };
+  const base = { type: 'expense', status: 'pending', isEstimated: false, date: '2026-01-10', accountId: 'bank' };
+  const pending = [
+    { ...base, id: 'start', dueDate: '2026-02-01' },
+    { ...base, id: 'end', dueDate: '2026-02-28' },
+    { ...base, id: 'outside', dueDate: '2026-03-01' },
+    { ...base, id: 'fallback', date: '2026-02-15' },
+  ];
+  assert.deepEqual(new Set(getTransactionsForView(pending, transactionViews.payables, cardIds, period).map((item) => item.id)), new Set(['start', 'end', 'fallback']));
+  const paid = { ...base, status: 'paid', dueDate: '2026-01-20', clearingDate: '2026-02-28' };
+  assert.equal(getTransactionViewDate(paid, transactionViews.paid), '2026-02-28');
+  assert.equal(getTransactionsForView([paid], transactionViews.paid, cardIds, period).length, 1);
+  assert.equal(getTransactionViewDate({ ...paid, clearingDate: null }, transactionViews.paid), '2026-01-10');
+  const projections = ['2026-01-31', '2026-02-01', '2026-02-28', '2026-03-01'].map((dueDate) => ({
+    accountId: 'bank', nature: 'OUTFLOW', transactionId: null, dueDate,
+  }));
+  assert.deepEqual(getVirtualProjectionsForView(projections, transactionViews.payables, cardIds, period), projections.slice(1, 3));
 });
